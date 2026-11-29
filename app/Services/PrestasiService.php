@@ -399,22 +399,40 @@ class PrestasiService
         }
 
         $nama = trim($nama);
+        $candidates = [$nama];
 
-        $jawatan = Jawatan::where('desc_jawatan', $nama)->first();
-
-        if ($jawatan) {
-            return $jawatan->id;
+        // Prestasi often returns "PEGAWAI PERUBATAN (PAKAR ...)" while local
+        // rows use "PAKAR ..., PEGAWAI PERUBATAN".
+        if (preg_match('/^(.+?)\s*\((.+)\)$/u', $nama, $matches)) {
+            $outer = trim($matches[1]);
+            $inner = trim($matches[2]);
+            $candidates[] = $inner.', '.$outer;
+            $candidates[] = $outer.', '.$inner;
+            $candidates[] = $inner;
+            $candidates[] = $outer;
         }
 
-        $jawatan = Jawatan::whereRaw('LOWER(desc_jawatan) = LOWER(?)', [$nama])->first();
+        foreach (array_unique($candidates) as $candidate) {
+            $jawatan = Jawatan::query()->where('desc_jawatan', $candidate)->first()
+                ?? Jawatan::query()->whereRaw('LOWER(TRIM(desc_jawatan)) = LOWER(?)', [$candidate])->first();
 
-        if ($jawatan) {
-            return $jawatan->id;
+            if ($jawatan) {
+                return $jawatan->id;
+            }
         }
 
-        $jawatan = Jawatan::where('desc_jawatan', 'like', '%'.$nama.'%')->first();
+        foreach (array_unique($candidates) as $candidate) {
+            $jawatan = Jawatan::query()
+                ->where('desc_jawatan', 'like', '%'.$candidate.'%')
+                ->orderByRaw('LENGTH(desc_jawatan) asc')
+                ->first();
 
-        return $jawatan?->id;
+            if ($jawatan) {
+                return $jawatan->id;
+            }
+        }
+
+        return null;
     }
 
     public static function resolveGredId(?string $kod): ?int
