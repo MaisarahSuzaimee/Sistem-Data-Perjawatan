@@ -334,6 +334,10 @@ class PegawaiForm
                                     }
 
                                     $set('jawatan_id', $jawatanGred->jawatan_id);
+                                })
+                                ->afterStateUpdated(function ($state, Set $set): void {
+                                    $set('gred_id', null);
+                                    $set('jawatan_gred_id', null);
                                 }),
 
                             Select::make('gred_id')

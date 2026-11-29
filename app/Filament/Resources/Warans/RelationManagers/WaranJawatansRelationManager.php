@@ -568,6 +568,7 @@ class WaranJawatansRelationManager extends RelationManager
                                         $get('gred_ids') ?? [],
                                         $record?->id,
                                         $record?->pegawai_id,
+                                        (bool) $get('is_kup'),
                                     ))
                                     ->disabled(function ($record, Get $get) {
 
@@ -630,6 +631,7 @@ class WaranJawatansRelationManager extends RelationManager
 
                                 Checkbox::make('is_kup')
                                     ->label('Khas Untuk Penyandang (KUP)')
+                                    ->live()
                                     ->disabled(fn () => auth()->user()?->role == 3)
                                     ->dehydrated(fn () => auth()->user()?->role != 3),
 

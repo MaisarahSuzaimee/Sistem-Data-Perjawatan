@@ -41,6 +41,7 @@ class WaranJawatanForm
                                         $get('gred_ids') ?? [],
                                         $record?->id,
                                         $record?->pegawai_id,
+                                        (bool) $get('is_kup'),
                                     ))
                                     ->disabled(function ($record, Get $get) {
 
@@ -103,6 +104,7 @@ class WaranJawatanForm
 
                                 Checkbox::make('is_kup')
                                     ->label('Khas Untuk Penyandang (KUP)')
+                                    ->live()
                                     ->disabled(fn () => auth()->user()?->role == 3)
                                     ->dehydrated(fn () => auth()->user()?->role != 3)
                                     ->columnSpanFull(),
