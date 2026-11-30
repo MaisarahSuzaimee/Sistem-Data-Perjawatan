@@ -24,9 +24,15 @@ class L8Export extends DefaultValueBinder implements FromCollection, WithCustomS
 {
     public function __construct(
         private int $aktivitiId,
+        private ?int $ptjId = null,
     ) {}
 
     private int $lastRow = 5;
+
+    /**
+     * @var array<string, int>
+     */
+    private array $totals = ['F' => 0, 'G' => 0, 'H' => 0];
 
     /**
      * @return Collection<int, array<int, mixed>>
@@ -36,7 +42,7 @@ class L8Export extends DefaultValueBinder implements FromCollection, WithCustomS
         $user = auth()->user();
         $scopedPtjId = $user && $user->isPtjScoped()
             ? (int) $user->ptj_id
-            : null;
+            : $this->ptjId;
 
         $waranJawatans = WaranJawatan::query()
             ->listed()
@@ -160,6 +166,11 @@ class L8Export extends DefaultValueBinder implements FromCollection, WithCustomS
         });
 
         $this->lastRow = 5 + $rows->count();
+        $this->totals = [
+            'F' => (int) $rows->sum(fn (array $row): int => (int) $row[5]),
+            'G' => (int) $rows->sum(fn (array $row): int => (int) $row[6]),
+            'H' => (int) $rows->sum(fn (array $row): int => (int) $row[7]),
+        ];
 
         return $rows;
     }
@@ -221,6 +232,7 @@ class L8Export extends DefaultValueBinder implements FromCollection, WithCustomS
                     'borderStyle' => Border::BORDER_THIN,
                     'color' => ['rgb' => '000000'],
                 ];
+                $totalRow = $this->lastRow + 1;
 
                 $sheet->mergeCells('A1:Q1');
                 $sheet->setCellValue('A1', 'KEDUDUKAN PERJAWATAN DAN PENGISIAN MENGIKUT PROGRAM / AKTIVITI');
@@ -313,12 +325,31 @@ class L8Export extends DefaultValueBinder implements FromCollection, WithCustomS
                         ->setHorizontal(Alignment::HORIZONTAL_CENTER);
                 }
 
+                $sheet->mergeCells("A{$totalRow}:E{$totalRow}");
+                $sheet->setCellValue("A{$totalRow}", 'JUMLAH');
+
+                foreach (['F', 'G', 'H'] as $column) {
+                    $sheet->setCellValue("{$column}{$totalRow}", $this->totals[$column]);
+                }
+
+                $sheet->getStyle("A{$totalRow}:Q{$totalRow}")->applyFromArray([
+                    'font' => ['name' => 'Calibri', 'bold' => true, 'size' => 10],
+                    'alignment' => [
+                        'horizontal' => Alignment::HORIZONTAL_CENTER,
+                        'vertical' => Alignment::VERTICAL_CENTER,
+                        'wrapText' => true,
+                    ],
+                    'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'D9EAF7']],
+                    'borders' => ['allBorders' => $thin],
+                ]);
+                $sheet->getRowDimension($totalRow)->setRowHeight(22);
+
                 $sheet->freezePane('A6');
                 $sheet->getPageSetup()
                     ->setOrientation(PageSetup::ORIENTATION_LANDSCAPE)
                     ->setFitToWidth(1)
                     ->setFitToHeight(0);
-                $sheet->getPageSetup()->setPrintArea("A1:Q{$this->lastRow}");
+                $sheet->getPageSetup()->setPrintArea("A1:Q{$totalRow}");
                 $sheet->setShowGridlines(false);
             },
         ];
