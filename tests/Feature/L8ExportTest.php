@@ -315,7 +315,47 @@ it('exports active waran rows with counts, linked pegawai data, and grouped head
             ->and($sheet->getCell('L6')->getValue())->toBe('001234567890')
             ->and($sheet->getCell('L6')->getDataType())->toBe(DataType::TYPE_STRING)
             ->and($sheet->getCell('H7')->getValue())->toBe(1)
+            ->and($sheet->getCell('A8')->getValue())->toBe('JUMLAH')
+            ->and($sheet->getCell('F8')->getValue())->toBe(2)
+            ->and($sheet->getCell('G8')->getValue())->toBe(1)
+            ->and($sheet->getCell('H8')->getValue())->toBe(1)
             ->and($sheet->getMergeCells())->toHaveKeys(['A1:Q1', 'A2:Q2', 'I4:J4', 'O4:P4']);
+    } finally {
+        if (is_file($temporaryFile)) {
+            unlink($temporaryFile);
+        }
+    }
+});
+
+it('writes the jawatan total as a numeric 132 for 132 exported rows', function () {
+    $program = Program::query()->create(['nama_program' => 'PROGRAM 1']);
+    $aktiviti = Aktiviti::query()->create([
+        'program_id' => $program->id,
+        'no_aktivit' => '01',
+        'nama_aktiviti' => 'PENGURUSAN HOSPITAL',
+    ]);
+
+    for ($index = 1; $index <= 132; $index++) {
+        WaranJawatan::query()->create([
+            'aktiviti_id' => $aktiviti->id,
+            'butiran' => "JAWATAN {$index}",
+            'status' => 'active',
+        ]);
+    }
+
+    $temporaryFile = tempnam(sys_get_temp_dir(), 'l8-total-');
+
+    try {
+        file_put_contents($temporaryFile, Excel::raw(
+            new L8Export($aktiviti->id),
+            Maatwebsite\Excel\Excel::XLSX,
+        ));
+        $sheet = IOFactory::load($temporaryFile)->getActiveSheet();
+
+        expect($sheet->getCell('A138')->getValue())->toBe('JUMLAH')
+            ->and($sheet->getCell('F138')->getValue())->toBe(132)
+            ->and($sheet->getCell('G138')->getValue())->toBe(0)
+            ->and($sheet->getCell('H138')->getValue())->toBe(132);
     } finally {
         if (is_file($temporaryFile)) {
             unlink($temporaryFile);
@@ -362,8 +402,88 @@ it('scopes role 3 L8 export rows to the user ptj', function () {
     ]);
     $this->actingAs($user);
 
-    $rows = (new L8Export($aktiviti->id))->collection();
+    Excel::fake();
 
-    expect($rows)->toHaveCount(1)
-        ->and($rows[0][1])->toBe('OWN PTJ');
+    $response = $this->get(route('export.l8', [
+        'program_id' => $program->id,
+        'aktiviti_id' => $aktiviti->id,
+        'ptj_id' => $otherPtj->id,
+    ]));
+
+    $response->assertOk();
+
+    Excel::assertDownloaded(
+        'Kedudukan Perjawatan Dan Pengisian Mengikut Program - Aktiviti.xlsx',
+        fn (L8Export $export): bool => $export->collection()->count() === 1
+            && $export->collection()[0][1] === 'OWN PTJ',
+    );
+});
+
+it('filters L8 program and activity options and export rows by the selected ptj', function () {
+    $program = Program::query()->create(['nama_program' => 'PROGRAM PTJ A']);
+    $aktiviti = Aktiviti::query()->create([
+        'program_id' => $program->id,
+        'no_aktivit' => '01',
+        'nama_aktiviti' => 'AKTIVITI PTJ A',
+    ]);
+    $otherProgram = Program::query()->create(['nama_program' => 'PROGRAM PTJ B']);
+    $otherAktiviti = Aktiviti::query()->create([
+        'program_id' => $otherProgram->id,
+        'no_aktivit' => '02',
+        'nama_aktiviti' => 'AKTIVITI PTJ B',
+    ]);
+    $ptj = Ptj::query()->create(['nama_ptj' => 'PTJ A']);
+    $otherPtj = Ptj::query()->create(['nama_ptj' => 'PTJ B']);
+
+    WaranJawatan::query()->create([
+        'aktiviti_id' => $aktiviti->id,
+        'ptj_id' => $ptj->id,
+        'butiran' => 'WARAN PTJ A',
+        'status' => 'active',
+    ]);
+    WaranJawatan::query()->create([
+        'aktiviti_id' => $otherAktiviti->id,
+        'ptj_id' => $otherPtj->id,
+        'butiran' => 'WARAN PTJ B',
+        'status' => 'active',
+    ]);
+
+    $report = (new ReflectionClass(Report::class))->newInstanceWithoutConstructor();
+    $ptjOptions = new ReflectionMethod(Report::class, 'l8PtjOptions');
+    $programOptions = new ReflectionMethod(Report::class, 'l8ProgramOptions');
+    $activityOptions = new ReflectionMethod(Report::class, 'l8ActivityOptions');
+    $ptjOptions->setAccessible(true);
+    $programOptions->setAccessible(true);
+    $activityOptions->setAccessible(true);
+
+    expect($programOptions->invoke($report))
+        ->toBe([$program->id => 'PROGRAM PTJ A', $otherProgram->id => 'PROGRAM PTJ B'])
+        ->and($ptjOptions->invoke($report, $aktiviti->id))
+        ->toBe([$ptj->id => 'PTJ A'])
+        ->and($activityOptions->invoke($report, $program->id))
+        ->toBe([$aktiviti->id => '01 - AKTIVITI PTJ A']);
+
+    $user = User::query()->create([
+        'name' => 'Admin',
+        'email' => 'admin-l8-ptj@test.com',
+        'password' => bcrypt('password'),
+        'role' => 1,
+        'status' => 1,
+    ]);
+
+    Excel::fake();
+
+    $response = $this->actingAs($user)->get(route('export.l8', [
+        'program_id' => $program->id,
+        'aktiviti_id' => $aktiviti->id,
+        'ptj_id' => $ptj->id,
+    ]));
+
+    $response->assertOk();
+
+    Excel::assertDownloaded(
+        'Kedudukan Perjawatan Dan Pengisian Mengikut Program - Aktiviti.xlsx',
+        fn (L8Export $export): bool => $export->collection()->count() === 1
+            && $export->collection()[0][1] === 'WARAN PTJ A',
+    );
 });

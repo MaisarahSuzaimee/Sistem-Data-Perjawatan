@@ -17,6 +17,7 @@ class L8ExportController extends Controller
         $validated = $request->validate([
             'program_id' => ['required', 'integer', 'exists:programs,id'],
             'aktiviti_id' => ['required', 'integer', 'exists:aktivitis,id'],
+            'ptj_id' => ['nullable', 'integer', 'exists:ptjs,id'],
         ]);
         $programId = (int) $validated['program_id'];
         $aktivitiId = (int) $validated['aktiviti_id'];
@@ -30,14 +31,18 @@ class L8ExportController extends Controller
             ]);
         }
 
+        $user = $request->user();
+        $ptjId = $user && $user->isPtjScoped()
+            ? (int) $user->ptj_id
+            : (filled($validated['ptj_id'] ?? null) ? (int) $validated['ptj_id'] : null);
+
         $waranQuery = WaranJawatan::query()
             ->listed()
             ->where('aktiviti_id', $aktivitiId)
             ->where(fn ($query) => $query->whereNull('status')->orWhere('status', '!=', 'removed'));
 
-        $user = $request->user();
-        if ($user && $user->isPtjScoped()) {
-            $waranQuery->where('ptj_id', $user->ptj_id);
+        if ($ptjId !== null) {
+            $waranQuery->where('ptj_id', $ptjId);
         }
 
         $hasActiveWaran = $waranQuery->exists();
@@ -49,7 +54,7 @@ class L8ExportController extends Controller
         }
 
         return Excel::download(
-            new L8Export($aktivitiId),
+            new L8Export($aktivitiId, $ptjId),
             'Kedudukan Perjawatan Dan Pengisian Mengikut Program - Aktiviti.xlsx'
         );
     }
