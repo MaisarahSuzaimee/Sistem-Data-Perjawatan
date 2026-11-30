@@ -1058,22 +1058,39 @@ class WaranJawatansRelationManager extends RelationManager
                     ->searchable()
                     ->visible(fn () => $this->isDitolakPanel() && $this->viewMode === 'catalog'),
 
+                SelectFilter::make('ptj_id')
+                    ->label('PTJ')
+                    ->relationship('ptj', 'nama_ptj')
+                    ->searchable()
+                    ->preload()
+                    ->visible(fn () => $this->isPenempatanPanel()
+                        || ($this->isDitolakPanel() && $this->viewMode === 'catalog')),
+
                 SelectFilter::make('butiran')
                     ->label('Butiran')
-                    ->options(
-                        WaranJawatan::query()
-                            ->pluck('butiran', 'butiran')
-                            ->unique()
-                            ->toArray()
-                    )
-                    ->searchable()
-                    ->visible(fn () => $this->isDitolakPanel() && $this->viewMode === 'catalog'),
+                    ->options(function (): array {
+                        $query = WaranJawatan::query()
+                            ->whereNotNull('butiran')
+                            ->where('butiran', '!=', '');
 
-            ], layout: FiltersLayout::AboveContent)
-            ->filtersFormColumns(2)
-            ->filtersApplyAction(
-                fn (Action $action) => $action->label('Cari Jawatan')
-            )
+                        if ($this->isPenempatanPanel()) {
+                            $query->where('waran_id', $this->getOwnerRecord()->getKey());
+                        }
+
+                        return $query
+                            ->orderBy('butiran')
+                            ->distinct()
+                            ->pluck('butiran', 'butiran')
+                            ->all();
+                    })
+                    ->searchable()
+                    ->preload()
+                    ->visible(fn () => $this->isPenempatanPanel()
+                        || ($this->isDitolakPanel() && $this->viewMode === 'catalog')),
+
+            ], layout: FiltersLayout::Modal)
+            ->filtersFormColumns(1)
+            ->filtersApplyAction(fn (Action $action) => $action->label('Cari'))
 
             ->headerActions([
                 CreateAction::make()
