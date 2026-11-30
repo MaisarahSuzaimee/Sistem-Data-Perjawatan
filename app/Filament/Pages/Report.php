@@ -7,6 +7,7 @@ use App\Models\Gred;
 use App\Models\Jawatan;
 use App\Models\Kumpulan;
 use App\Models\Program;
+use App\Models\Ptj;
 use App\Models\WaranJawatan;
 use BackedEnum;
 use Filament\Actions\Action;
@@ -20,6 +21,7 @@ use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\HtmlString;
 
 class Report extends Page implements HasTable
@@ -114,6 +116,10 @@ class Report extends Page implements HasTable
                         'name' => 'L8: Laporan Kedudukan Perjawatan Dan Pengisian Mengikut Program / Aktiviti ',
                         // 'description' => 'Senarai jawatan kosong',
                     ],
+                    [
+                        'id' => 9,
+                        'name' => 'L9: Laporan JIK Mengikut Gred Gaji',
+                    ],
                 ];
 
                 if (! $search) {
@@ -197,14 +203,42 @@ class Report extends Page implements HasTable
                                     ->options(fn (): array => $this->l8ProgramOptions())
                                     ->searchable()
                                     ->live()
-                                    ->afterStateUpdated(fn (Set $set) => $set('aktiviti_id', null))
+                                    ->afterStateUpdated(function (Set $set): void {
+                                        $set('aktiviti_id', null);
+                                        $set('ptj_id', null);
+                                    })
                                     ->required(),
                                 Select::make('aktiviti_id')
                                     ->label('Pilih Aktiviti')
                                     ->options(fn (Get $get): array => $this->l8ActivityOptions($get('program_id')))
                                     ->searchable()
+                                    ->live()
                                     ->visible(fn (Get $get): bool => filled($get('program_id')))
-                                    ->required(fn (Get $get): bool => filled($get('program_id'))),
+                                    ->required(fn (Get $get): bool => filled($get('program_id')))
+                                    ->afterStateUpdated(fn (Set $set) => $set('ptj_id', null)),
+                                Select::make('ptj_id')
+                                    ->label('Pilih PTJ')
+                                    ->helperText('Biarkan kosong jika ingin mengeksport semua data PTJ tanpa tapisan.')
+                                    ->options(fn (Get $get): array => $this->l8PtjOptions($get('aktiviti_id')))
+                                    ->searchable()
+                                    ->live()
+                                    ->visible(fn (Get $get): bool => ! auth()->user()?->isPtjScoped()
+                                        && filled($get('aktiviti_id'))),
+                            ],
+
+                            9 => [
+                                Select::make('jawatan_id')
+                                    ->label('Pilih Jawatan')
+                                    ->options(fn (): array => $this->l9JawatanOptions())
+                                    ->searchable()
+                                    ->live()
+                                    ->afterStateUpdated(fn (Set $set) => $set('gred_combination', null))
+                                    ->required(),
+                                Select::make('gred_combination')
+                                    ->label('Pilih Gred')
+                                    ->options(fn (Get $get): array => $this->l9GradeOptionsForJawatan($get('jawatan_id')))
+                                    ->searchable()
+                                    ->required(),
                             ],
 
                             default => [],
@@ -242,6 +276,12 @@ class Report extends Page implements HasTable
                             8 => redirect()->route('export.l8', [
                                 'program_id' => $data['program_id'],
                                 'aktiviti_id' => $data['aktiviti_id'],
+                                'ptj_id' => $data['ptj_id'] ?? null,
+                            ]),
+
+                            9 => redirect()->route('export.l9', [
+                                'jawatan_id' => $data['jawatan_id'],
+                                'gred_combination' => $data['gred_combination'],
                             ]),
 
                         };
@@ -362,15 +402,6 @@ class Report extends Page implements HasTable
             ->whereJsonContains('jawatan_ids', (int) $jawatanId)
             ->where(fn ($query) => $query->whereNull('status')->orWhere('status', '!=', 'removed'));
 
-        $user = auth()->user();
-        if ($user && $user->isUser() && filled($user->ptj_id)) {
-            $waranQuery->where(function ($query) use ($user): void {
-                $query->where('ptj_id', $user->ptj_id)
-                    ->orWhereHas('pegawai', fn ($pegawaiQuery) => $pegawaiQuery
-                        ->where('ptj_id', $user->ptj_id));
-            });
-        }
-
         $gredIds = $waranQuery
             ->get(['gred_ids'])
             ->flatMap(fn (WaranJawatan $waran): array => array_map('intval', $waran->gred_ids ?? []))
@@ -387,6 +418,117 @@ class Report extends Page implements HasTable
             ->get()
             ->sortBy(fn (Gred $gred): int => (int) substr($gred->kod_gred, 1))
             ->mapWithKeys(fn (Gred $gred): array => [$gred->id => $gred->kod_gred])
+            ->all();
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    protected function l9JawatanOptions(): array
+    {
+        $jawatanIds = $this->l9WaranQuery()
+            ->with(['jawatanGred', 'pegawai.jawatan_gred'])
+            ->get()
+            ->flatMap(function (WaranJawatan $waran): array {
+                $jawatanIds = array_map('intval', $waran->jawatan_ids ?? []);
+                $jawatanIds[] = (int) ($waran->jawatanGred?->jawatan_id ?? 0);
+                $jawatanIds[] = (int) ($waran->pegawai?->jawatan_gred?->jawatan_id ?? 0);
+
+                return $jawatanIds;
+            })
+            ->filter(fn (int $jawatanId): bool => $jawatanId > 0)
+            ->unique()
+            ->values();
+
+        if ($jawatanIds->isEmpty()) {
+            return [];
+        }
+
+        return Jawatan::query()
+            ->whereIn('id', $jawatanIds)
+            ->orderBy('desc_jawatan')
+            ->pluck('desc_jawatan', 'id')
+            ->all();
+    }
+
+    protected function l9WaranQuery(?int $jawatanId = null): Builder
+    {
+        $waranQuery = WaranJawatan::query()
+            ->listed()
+            ->where(fn ($query) => $query->whereNull('status')->orWhere('status', '!=', 'removed'));
+
+        if ($jawatanId !== null) {
+            $waranQuery->where(function ($query) use ($jawatanId): void {
+                $query->whereJsonContains('jawatan_ids', $jawatanId)
+                    ->orWhereHas('jawatanGred', fn ($jawatanGredQuery) =>
+                        $jawatanGredQuery->where('jawatan_id', $jawatanId))
+                    ->orWhereHas('pegawai.jawatan_gred', fn ($jawatanGredQuery) =>
+                        $jawatanGredQuery->where('jawatan_id', $jawatanId));
+            });
+        }
+
+        $user = auth()->user();
+        if ($user && $user->isPtjScoped()) {
+            $waranQuery->where('ptj_id', (int) $user->ptj_id);
+        }
+
+        return $waranQuery;
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    protected function l9GradeOptionsForJawatan(mixed $jawatanId): array
+    {
+        if (blank($jawatanId)) {
+            return [];
+        }
+
+        $gredIds = $this->l9WaranQuery((int) $jawatanId)
+            ->with('pegawai.jawatan_gred.gred')
+            ->get()
+            ->map(fn (WaranJawatan $waran): int => (int) (
+                $waran->pegawai?->jawatan_gred?->gred_id ?? 0
+            ))
+            ->filter(fn (int $gredId): bool => $gredId > 0)
+            ->unique()
+            ->values();
+
+        if ($gredIds->isEmpty()) {
+            return [];
+        }
+
+        return Gred::query()
+            ->whereIn('id', $gredIds)
+            ->get()
+            ->sortBy(fn (Gred $gred): int => (int) substr($gred->kod_gred, 1))
+            ->mapWithKeys(fn (Gred $gred): array => [(string) $gred->id => $gred->kod_gred])
+            ->all();
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    protected function l8PtjOptions(mixed $aktivitiId): array
+    {
+        if (blank($aktivitiId)) {
+            return [];
+        }
+
+        $ptjIds = $this->l8WaranQuery()
+            ->where('aktiviti_id', (int) $aktivitiId)
+            ->whereNotNull('ptj_id')
+            ->distinct()
+            ->pluck('ptj_id');
+
+        if ($ptjIds->isEmpty()) {
+            return [];
+        }
+
+        return Ptj::query()
+            ->whereIn('id', $ptjIds)
+            ->orderBy('nama_ptj')
+            ->pluck('nama_ptj', 'id')
             ->all();
     }
 
@@ -449,6 +591,15 @@ class Report extends Page implements HasTable
      */
     protected function l8ActiveActivityIds(): array
     {
+        return $this->l8WaranQuery()
+            ->distinct()
+            ->pluck('aktiviti_id')
+            ->map(fn ($id): int => (int) $id)
+            ->all();
+    }
+
+    protected function l8WaranQuery(): Builder
+    {
         $waranQuery = WaranJawatan::query()
             ->listed()
             ->whereNotNull('aktiviti_id')
@@ -456,14 +607,10 @@ class Report extends Page implements HasTable
 
         $user = auth()->user();
         if ($user && $user->isPtjScoped()) {
-            $waranQuery->where('ptj_id', $user->ptj_id);
+            $waranQuery->where('ptj_id', (int) $user->ptj_id);
         }
 
-        return $waranQuery
-            ->distinct()
-            ->pluck('aktiviti_id')
-            ->map(fn ($id): int => (int) $id)
-            ->all();
+        return $waranQuery;
     }
 
     public function getBreadcrumbs(): array
