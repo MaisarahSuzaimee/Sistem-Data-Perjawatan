@@ -37,9 +37,9 @@ class L7Export extends DefaultValueBinder implements FromCollection, WithCustomV
 
     public int $lastRow = 4;
 
-    public const LAST_COL = 'T';
+    public const LAST_COL = 'U';
 
-    public const COLUMN_COUNT = 20;
+    public const COLUMN_COUNT = 21;
 
     protected string $titleLine1 = '';
 
@@ -218,12 +218,13 @@ class L7Export extends DefaultValueBinder implements FromCollection, WithCustomV
                         trim((string) ($pegawai?->nama ?? '')),
                         trim((string) ($pegawai?->nokp ?? '')),
                         $placement,
-                        $dun,
-                        $parlimen,
                         $this->dateLabel($pegawai?->tarikh_lantikan),
                         $this->dateLabel($pegawai?->tarikh_sah_jawatan),
+                        $this->serviceDurationLabel($pegawai?->tarikh_sandang),
                         $opsyen,
                         $this->dateLabel($pegawai?->tarikh_pencen),
+                        $dun,
+                        $parlimen,
                         trim((string) ($waran->catatan_jawatan ?? '')),
                     ]);
                     $this->dataRows[] = $rows->count();
@@ -373,6 +374,17 @@ class L7Export extends DefaultValueBinder implements FromCollection, WithCustomV
         }
     }
 
+    private function serviceDurationLabel(mixed $startDate): string
+    {
+        if (blank($startDate)) {
+            return '';
+        }
+
+        $duration = Carbon::parse($startDate)->diff(Carbon::now());
+
+        return $duration->y.' tahun, '.$duration->m.' bulan, '.$duration->d.' hari';
+    }
+
     private function headerLocationName(): string
     {
         $user = auth()->user();
@@ -422,12 +434,13 @@ class L7Export extends DefaultValueBinder implements FromCollection, WithCustomV
             'NAMA PENYANDANG',
             'NO. K/P / PASSPORT',
             'PENEMPATAN (UNIT)',
-            'DUN',
-            'PARLIMEN',
             'TARIKH LANTIK',
             'TARIKH SAH',
+            'TEMPOH BERKHIDMAT DI PTJ',
             'TARIKH BERSARA WAJIB (OPSYEN PENCEN 55/56/58/60)',
             'TARIKH DIJANGKA BERSARA',
+            'DUN',
+            'PARLIMEN',
             'Catatan',
         ];
     }
@@ -511,7 +524,7 @@ class L7Export extends DefaultValueBinder implements FromCollection, WithCustomV
                     ]);
                     $sheet->getStyle("A{$row}:J{$row}")->getAlignment()
                         ->setHorizontal(Alignment::HORIZONTAL_CENTER);
-                    $sheet->getStyle("N{$row}:S{$row}")->getAlignment()
+                    $sheet->getStyle("N{$row}:T{$row}")->getAlignment()
                         ->setHorizontal(Alignment::HORIZONTAL_CENTER);
                     $sheet->getRowDimension($row)->setRowHeight(42);
                 }
@@ -565,7 +578,8 @@ class L7Export extends DefaultValueBinder implements FromCollection, WithCustomV
                     'A' => 8, 'B' => 15, 'C' => 9, 'D' => 10, 'E' => 18,
                     'F' => 12, 'G' => 13, 'H' => 10, 'I' => 8, 'J' => 8,
                     'K' => 28, 'L' => 20, 'M' => 28, 'N' => 14, 'O' => 16,
-                    'P' => 14, 'Q' => 14, 'R' => 18, 'S' => 16, 'T' => 22,
+                    'P' => 14, 'Q' => 14, 'R' => 22, 'S' => 18, 'T' => 16,
+                    'U' => 22,
                 ];
                 foreach ($widths as $column => $width) {
                     $sheet->getColumnDimension($column)->setWidth($width);
