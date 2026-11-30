@@ -334,6 +334,10 @@ class PegawaiForm
                                     }
 
                                     $set('jawatan_id', $jawatanGred->jawatan_id);
+                                })
+                                ->afterStateUpdated(function ($state, Set $set): void {
+                                    $set('gred_id', null);
+                                    $set('jawatan_gred_id', null);
                                 }),
 
                             Select::make('gred_id')
@@ -698,20 +702,17 @@ class PegawaiForm
                                     DatePicker::make('tarikh_lantikan')
                                         ->label('Tarikh Lantikan')
                                         ->native(false)
-                                        ->displayFormat('d F Y')
-                                        ->disabled(fn (?Pegawai $record): bool => $record?->waranJawatan()->withoutGlobalScopes()->exists() ?? false),
+                                        ->displayFormat('d F Y'),
                                     DatePicker::make('tarikh_sah_jawatan')
                                         ->label('Tarikh Sah Jawatan')
                                         ->native(false)
-                                        ->displayFormat('d F Y')
-                                        ->disabled(fn (?Pegawai $record): bool => $record?->waranJawatan()->withoutGlobalScopes()->exists() ?? false),
+                                        ->displayFormat('d F Y'),
                                     Select::make('opsyen_pencen_id')
                                         ->label('Opsyen Pencen')
                                         ->relationship('opsyenPencen', 'opsyen')
                                         ->searchable()
                                         ->preload()
                                         ->live()
-                                        ->disabled(fn (?Pegawai $record): bool => $record?->waranJawatan()->withoutGlobalScopes()->exists() ?? false)
                                         ->reactive()
                                         ->afterStateUpdated(function ($state, Set $set, Get $get) {
 
@@ -770,8 +771,7 @@ class PegawaiForm
                                     DatePicker::make('tarikh_pencen')
                                         ->label('Tarikh Pencen')
                                         ->native(false)
-                                        ->displayFormat('d F Y')
-                                        ->disabled(fn (?Pegawai $record): bool => $record?->waranJawatan()->withoutGlobalScopes()->exists() ?? false),
+                                        ->displayFormat('d F Y'),
                                 ]),
 
                             Section::make('Maklumat Lantikan Kontrak')

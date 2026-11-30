@@ -13,7 +13,6 @@ use App\Models\Ptj;
 use App\Models\Subunit;
 use App\Models\Unit;
 use Filament\Forms\Components\Checkbox;
-use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -42,6 +41,7 @@ class WaranJawatanForm
                                         $get('gred_ids') ?? [],
                                         $record?->id,
                                         $record?->pegawai_id,
+                                        (bool) $get('is_kup'),
                                     ))
                                     ->disabled(function ($record, Get $get) {
 
@@ -104,6 +104,7 @@ class WaranJawatanForm
 
                                 Checkbox::make('is_kup')
                                     ->label('Khas Untuk Penyandang (KUP)')
+                                    ->live()
                                     ->disabled(fn () => auth()->user()?->role == 3)
                                     ->dehydrated(fn () => auth()->user()?->role != 3)
                                     ->columnSpanFull(),
@@ -157,14 +158,6 @@ class WaranJawatanForm
                                     ->required()
                                     ->maxLength(255)
                                     ->readonly(
-                                        fn () => ! auth()->user()?->isSuperadmin()
-                                        && ! auth()->user()?->isAdmin()
-                                    ),
-                                DatePicker::make('tarikh_kuatkuasa')
-                                    ->label('Tarikh Kuatkuasa Waran')
-                                    ->native(false)
-                                    ->displayFormat('d F Y')
-                                    ->disabled(
                                         fn () => ! auth()->user()?->isSuperadmin()
                                         && ! auth()->user()?->isAdmin()
                                     ),

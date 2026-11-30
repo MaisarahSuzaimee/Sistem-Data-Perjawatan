@@ -98,3 +98,60 @@ test('nama penyandang lists only unassigned pegawai with the same jawatan_gred',
         ->and($options)->not->toHaveKey($wrongJawatanId)
         ->and($options)->not->toHaveKey($wrongGredId);
 });
+
+test('nama penyandang with is_kup lists all unassigned pegawai regardless of jawatan_gred', function () {
+    $matching = Schema::getConnection()->table('jawatan__greds')->insertGetId([
+        'jawatan_id' => 1,
+        'gred_id' => 41,
+    ]);
+    $otherJawatanGred = Schema::getConnection()->table('jawatan__greds')->insertGetId([
+        'jawatan_id' => 2,
+        'gred_id' => 54,
+    ]);
+
+    $matchingUnassignedId = Schema::getConnection()->table('pegawais')->insertGetId([
+        'nama' => 'Ahmad',
+        'nokp' => '800101010001',
+        'jawatan_gred_id' => $matching,
+        'is_kontrak' => false,
+    ]);
+    $otherJawatanUnassignedId = Schema::getConnection()->table('pegawais')->insertGetId([
+        'nama' => 'Ali',
+        'nokp' => '800101010003',
+        'jawatan_gred_id' => $otherJawatanGred,
+        'is_kontrak' => false,
+    ]);
+    $assignedId = Schema::getConnection()->table('pegawais')->insertGetId([
+        'nama' => 'Siti',
+        'nokp' => '800101010002',
+        'jawatan_gred_id' => $matching,
+        'is_kontrak' => false,
+    ]);
+    $kontrakId = Schema::getConnection()->table('pegawais')->insertGetId([
+        'nama' => 'Kontrak',
+        'nokp' => '800101010006',
+        'jawatan_gred_id' => $matching,
+        'is_kontrak' => true,
+    ]);
+    $currentId = Schema::getConnection()->table('pegawais')->insertGetId([
+        'nama' => 'Murni',
+        'nokp' => '800101010004',
+        'jawatan_gred_id' => $otherJawatanGred,
+        'is_kontrak' => false,
+    ]);
+
+    $currentWaranId = Schema::getConnection()->table('waran_jawatans')->insertGetId([
+        'pegawai_id' => $currentId,
+        'status' => 'active',
+    ]);
+    Schema::getConnection()->table('waran_jawatans')->insert([
+        'pegawai_id' => $assignedId,
+        'status' => 'active',
+    ]);
+
+    $options = Pegawai::penyandangOptions([], [], $currentWaranId, $currentId, isKup: true);
+
+    expect(array_keys($options))->toContain($matchingUnassignedId, $otherJawatanUnassignedId, $currentId)
+        ->and($options)->not->toHaveKey($assignedId)
+        ->and($options)->not->toHaveKey($kontrakId);
+});

@@ -152,15 +152,19 @@ class WaranJawatansTable
                         );
                         $aktiviti = $aktiviti !== '' ? e($aktiviti) : '-';
 
-                        $jawatanParts = [];
-                        if (filled($record->jawatan_list)) {
-                            $jawatanParts[] = $record->jawatan_list;
-                        }
-                        if (filled($record->gred_list)) {
-                            $jawatanParts[] = 'GRED '.$record->gred_list;
-                        }
+                        if (filled($record->paparan_jawatan)) {
+                            $jawatan = e(trim((string) $record->paparan_jawatan));
+                        } else {
+                            $jawatanParts = [];
+                            if (filled($record->jawatan_list)) {
+                                $jawatanParts[] = $record->jawatan_list;
+                            }
+                            if (filled($record->gred_list)) {
+                                $jawatanParts[] = 'GRED '.$record->gred_list;
+                            }
 
-                        $jawatan = e($jawatanParts !== [] ? implode(' , ', $jawatanParts) : '-');
+                            $jawatan = e($jawatanParts !== [] ? implode(' , ', $jawatanParts) : '-');
+                        }
 
                         // if (filled($record->butiran)) {
                         //     $jawatan .= ' ('.e($record->butiran).')';
@@ -208,6 +212,7 @@ class WaranJawatansTable
                                     $aktiviti->where('no_aktivit', 'like', "%{$search}%")
                                         ->orWhere('nama_aktiviti', 'like', "%{$search}%");
                                 })
+                                ->orWhere('paparan_jawatan', 'like', "%{$search}%")
                                 ->orWhere('butiran', 'like', "%{$search}%");
                         });
                     }),
