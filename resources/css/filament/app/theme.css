@@ -1501,6 +1501,25 @@
     color: var(--sneat-primary);
 }
 
+.fi-waran-summary-list {
+    margin: 0;
+    padding-left: 1.15rem;
+    list-style: disc;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+
+.fi-waran-summary-list-item {
+    margin: 0;
+    padding: 0;
+    line-height: 1.35;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    color: var(--sneat-text-main);
+    font-size: 0.75rem;
+}
+
 .fi-program-matrix-aktiviti:not(:nth-last-child(-n + 2)),
 .fi-program-matrix-ptj:not(:last-child) {
     border-bottom: 1px solid var(--sneat-border);
