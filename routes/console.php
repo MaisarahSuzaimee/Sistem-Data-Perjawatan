@@ -32,3 +32,9 @@ Schedule::command('database:backup')
     ->timezone('Asia/Kuala_Lumpur')
     ->withoutOverlapping()
     ->name('mystaff-daily-database-backup');
+
+Schedule::command('pegawai:purge-pertukaran-luaran')
+    ->dailyAt('01:00')
+    ->timezone('Asia/Kuala_Lumpur')
+    ->withoutOverlapping()
+    ->name('mystaff-purge-pertukaran-luaran');

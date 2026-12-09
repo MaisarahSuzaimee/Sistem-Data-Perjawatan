@@ -1501,13 +1501,21 @@
     color: var(--sneat-primary);
 }
 
+.fi-ta-cell:has(.fi-waran-summary-list) {
+    min-width: 14rem;
+}
+
 .fi-waran-summary-list {
     margin: 0;
     padding-left: 1.15rem;
     list-style: disc;
     display: flex;
     flex-direction: column;
+    align-items: stretch;
+    align-self: stretch;
     gap: 0.4rem;
+    width: 100%;
+    min-width: 12rem;
 }
 
 .fi-waran-summary-list-item {
@@ -1515,7 +1523,8 @@
     padding: 0;
     line-height: 1.35;
     white-space: normal;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
+    word-break: normal;
     color: var(--sneat-text-main);
     font-size: 0.75rem;
 }

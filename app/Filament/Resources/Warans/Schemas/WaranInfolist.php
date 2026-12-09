@@ -28,10 +28,12 @@ class WaranInfolist
                             ->placeholder('-')
                             ->columnSpanFull(),
                         TextEntry::make('jik')
-                            ->label('Jumlah Jawatan Ditambah'),
+                            ->label('Jumlah Jawatan Ditambah')
+                            ->visible(fn (): bool => ! auth()->user()?->isUser()),
                         TextEntry::make('jik_tolak')
                             ->label('Jumlah Jawatan Ditolak')
-                            ->placeholder('0'),
+                            ->placeholder('0')
+                            ->visible(fn (): bool => ! auth()->user()?->isUser()),
                         TextEntry::make('catatan')
                             ->columnSpanFull()
                             ->visible(fn ($record) => filled($record->catatan)),

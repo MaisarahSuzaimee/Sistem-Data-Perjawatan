@@ -1,4 +1,8 @@
 <x-filament-panels::page>
+    @if ($this->shouldOpenTransferNotice)
+        <div wire:init="mountTransferNotice" class="hidden"></div>
+    @endif
+
     <div class="dashboard-page">
 
     {{-- Hebahan Terkini --}}

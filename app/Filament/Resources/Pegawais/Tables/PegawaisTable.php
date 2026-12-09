@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Pegawais\Tables;
 use App\Filament\Resources\Pegawais\PegawaiResource;
 use App\Models\Pegawai;
 use App\Models\User;
+use App\Services\BuangPegawaiFromWaranService;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\BulkActionGroup;
@@ -18,6 +19,7 @@ use Filament\Tables\Enums\FiltersLayout;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 
 class PegawaisTable
 {
@@ -50,11 +52,18 @@ class PegawaisTable
                             ? ' title="'.e($tooltip).'" class="fi-badge inline-flex cursor-help items-center rounded-md px-2 py-0.5 text-xs font-medium '.$statusClasses.'"'
                             : ' class="fi-badge inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium '.$statusClasses.'"';
 
+                        $isAktif = $record->isAktif();
+                        $aktifLabel = $isAktif ? 'Aktif' : 'Tidak Aktif';
+                        $aktifClasses = $isAktif
+                            ? 'bg-success-soft text-fg-success-strong'
+                            : 'bg-danger-soft text-fg-danger-strong';
+
                         return '<strong>'.e($record->nama ?? '').'</strong><br> '
                             .'<span class="text-xs text-gray-500">'.e($record->nokp ?? '').'</span><br>'
-                            .'<span'.$titleAttr.'>'
-                            .e($statusLabel)
-                            .'</span><br>';
+                            .'<span class="inline-flex flex-wrap items-center gap-1">'
+                            .'<span'.$titleAttr.'>'.e($statusLabel).'</span>'
+                            .'<span class="fi-badge inline-flex items-center rounded-md px-2 py-0.5 text-xs font-medium '.$aktifClasses.'">'.e($aktifLabel).'</span>'
+                            .'</span>';
                     })
                     ->html()
                     ->searchable(query: function ($query, string $search) {
@@ -74,6 +83,12 @@ class PegawaisTable
                                 $q->orWhere(fn ($status) => $status->tidakLengkap());
                             } elseif (str_contains($searchLower, 'lengkap')) {
                                 $q->orWhere(fn ($status) => $status->lengkap());
+                            }
+
+                            if (str_contains($searchLower, 'tidak aktif')) {
+                                $q->orWhere('status', Pegawai::STATUS_TIDAK_AKTIF);
+                            } elseif (str_contains($searchLower, 'aktif')) {
+                                $q->orWhere('status', Pegawai::STATUS_AKTIF);
                             }
                         });
                     })
@@ -155,20 +170,55 @@ class PegawaisTable
                     }),
 
                 TextColumn::make('waran')
-                    ->label('Waran')
+                    ->label('Waran / Program')
                     ->getStateUsing(function ($record) {
 
                         if ($record->is_jtw == 1) {
                             return '<strong>Jawatan tanpa waran</strong>';
                         }
 
+                        if ($record->is_kontrak == 1) {
+                            $kontrak = $record->pegawaiKontrak;
+                            $program = $kontrak?->program;
+                            $aktiviti = $kontrak?->aktiviti;
+
+                            $programLabel = $program
+                                ? trim(e($program->nama_program.($program->desc_program ? ' : '.$program->desc_program : '')))
+                                : null;
+                            $aktivitiLabel = $aktiviti
+                                ? trim(e(($aktiviti->no_aktivit ?? '').' - '.($aktiviti->nama_aktiviti ?? '')))
+                                : null;
+
+                            if (filled($programLabel) || filled($aktivitiLabel)) {
+                                $html = filled($programLabel) ? '<strong>'.$programLabel.'</strong>' : '';
+
+                                if (filled($aktivitiLabel)) {
+                                    $html .= (filled($programLabel) ? '<br>' : '')
+                                        .'<span class="block whitespace-normal break-words text-xs text-gray-500">'.$aktivitiLabel.'</span>';
+                                }
+
+                                return $html;
+                            }
+
+                            return '-';
+                        }
+
                         return '<strong>'.($record->waranJawatan?->waran?->no_waran ?? '').'</strong>';
                     })
                     ->html()
+                    ->wrap()
                     ->searchable(query: function ($query, string $search) {
                         $query->whereHas('waranJawatan.waran', function ($q) use ($search) {
                             $q->where('no_waran', 'like', "%{$search}%");
-                        });
+                        })
+                            ->orWhereHas('pegawaiKontrak.program', function ($q) use ($search) {
+                                $q->where('nama_program', 'like', "%{$search}%")
+                                    ->orWhere('desc_program', 'like', "%{$search}%");
+                            })
+                            ->orWhereHas('pegawaiKontrak.aktiviti', function ($q) use ($search) {
+                                $q->where('nama_aktiviti', 'like', "%{$search}%")
+                                    ->orWhere('no_aktivit', 'like', "%{$search}%");
+                            });
 
                         if (str_contains(strtolower('jawatan tanpa waran'), strtolower($search))) {
                             $query->orWhere('is_jtw', 1);
@@ -191,8 +241,8 @@ class PegawaisTable
                     ->searchable()
                     ->preload()
                     ->visible(fn (): bool => ! auth()->user()?->isUser()),
-                SelectFilter::make('status')
-                    ->label('Status')
+                SelectFilter::make('kelengkapan')
+                    ->label('Kelengkapan')
                     ->options([
                         'Lengkap' => 'Lengkap',
                         'Tidak Lengkap' => 'Tidak Lengkap',
@@ -210,6 +260,12 @@ class PegawaisTable
 
                         return $query;
                     }),
+
+                SelectFilter::make('status')
+                    ->label('Status Pegawai')
+                    ->options(Pegawai::statusOptions())
+                    ->searchable()
+                    ->preload(),
             ], layout: FiltersLayout::Modal)
             ->filtersApplyAction(fn (Action $action) => $action->label('Cari'))
             ->recordActions([
@@ -224,14 +280,43 @@ class PegawaisTable
                                 : null,
                         ])
                         ->extraModalFooterActions([
+                            Action::make('cancelPertukaranLuaran')
+                                ->label('Batal Pertukaran Luaran')
+                                ->color('danger')
+                                ->icon('heroicon-o-x-circle')
+                                ->requiresConfirmation()
+                                ->modalHeading('Batal Pertukaran Luaran')
+                                ->modalDescription('Adakah anda pasti mahu membatalkan pertukaran luaran? Status pegawai akan dikembalikan kepada Aktif.')
+                                ->modalSubmitActionLabel('Ya, Batal')
+                                ->visible(fn (Pegawai $record): bool => ! $record->trashed()
+                                    && $record->hasActivePertukaranLuaran())
+                                ->action(function (Pegawai $record): void {
+                                    try {
+                                        app(BuangPegawaiFromWaranService::class)->cancelPertukaranLuaran($record);
+                                    } catch (ValidationException $exception) {
+                                        Notification::make()
+                                            ->danger()
+                                            ->title(collect($exception->errors())->flatten()->first() ?? 'Tidak dibenarkan.')
+                                            ->send();
+
+                                        return;
+                                    }
+
+                                    Notification::make()
+                                        ->success()
+                                        ->title('Pertukaran luaran telah dibatalkan.')
+                                        ->send();
+                                }),
                             Action::make('edit')
                                 ->label('Kemaskini')
+                                ->visible(fn (Pegawai $record): bool => ! $record->isLockedByPertukaranLuaran())
                                 ->url(fn ($record) => PegawaiResource::getUrl('edit', [
                                     'record' => $record,
                                 ])),
                         ]),
 
-                    EditAction::make(),
+                    EditAction::make()
+                        ->visible(fn (Pegawai $record): bool => ! $record->isLockedByPertukaranLuaran()),
                     DeleteAction::make()
                         ->label('Padam')
                         ->modalHeading(fn ($record) => "Padam {$record->nama}")

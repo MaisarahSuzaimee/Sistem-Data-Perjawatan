@@ -3,18 +3,36 @@
 namespace App\Filament\Resources\Pegawais\Pages;
 
 use App\Filament\Resources\Pegawais\PegawaiResource;
+use App\Models\Pegawai;
 use App\Models\PegawaiKontrak;
 use Filament\Actions\Action;
-use Filament\Actions\DeleteAction;
+use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\HtmlString;
-use Filament\Notifications\Notification;
 
 class EditPegawai extends EditRecord
 {
     protected static string $resource = PegawaiResource::class;
+
+    public function mount(int|string $record): void
+    {
+        parent::mount($record);
+
+        /** @var Pegawai $pegawai */
+        $pegawai = $this->getRecord();
+
+        if ($pegawai->isLockedByPertukaranLuaran()) {
+            Notification::make()
+                ->warning()
+                ->title('Pegawai dikunci kerana Pertukaran Luaran.')
+                ->body('Maklumat tidak boleh dikemaskini selepas tarikh putus sandang.')
+                ->send();
+
+            $this->redirect(PegawaiResource::getUrl('view', ['record' => $pegawai]));
+        }
+    }
 
     /**
      * The bottom-bar save button is hidden — saving is done through the
@@ -136,7 +154,8 @@ class EditPegawai extends EditRecord
             '<span>'.e($this->getTitle()).'</span>'
         );
     }
-        protected function getSavedNotificationTitle(): ?string
+
+    protected function getSavedNotificationTitle(): ?string
     {
         return 'Maklumat pegawai berjaya dikemaskini.';
     }
