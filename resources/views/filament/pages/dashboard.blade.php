@@ -1,5 +1,5 @@
 <x-filament-panels::page>
-    <div class="dashboard-page">
+    <div class="dashboard-page dashboard-animate">
 
     {{-- Hebahan Terkini --}}
     <div class="dashboard-block">
@@ -34,7 +34,7 @@
             <div class="sneat-stat-inner">
                 <div>
                     <p class="sneat-stat-label">Jumlah Waran</p>
-                    <p class="sneat-stat-value">{{ $totalWaran }}</p>
+                    <p class="sneat-stat-value" data-target="{{ $totalWaran }}">{{ $totalWaran }}</p>
                 </div>
                 <div class="sneat-stat-icon sneat-stat-icon--blue">
                     <x-filament::icon icon="heroicon-o-document-text" />
@@ -45,7 +45,7 @@
             <div class="sneat-stat-inner">
                 <div>
                     <p class="sneat-stat-label">Pengisian Semasa</p>
-                    <p class="sneat-stat-value">{{ $totalPengisianSemasa }}</p>
+                    <p class="sneat-stat-value" data-target="{{ $totalPengisianSemasa }}">{{ $totalPengisianSemasa }}</p>
                 </div>
                 <div class="sneat-stat-icon sneat-stat-icon--success">
                     <x-filament::icon icon="heroicon-o-users" />
@@ -56,7 +56,7 @@
             <div class="sneat-stat-inner">
                 <div>
                     <p class="sneat-stat-label">Kekosongan</p>
-                    <p class="sneat-stat-value">{{ $totalKekosongan }}</p>
+                    <p class="sneat-stat-value" data-target="{{ $totalKekosongan }}">{{ $totalKekosongan }}</p>
                 </div>
                 <div class="sneat-stat-icon sneat-stat-icon--danger">
                     <x-filament::icon icon="heroicon-o-user-minus" />
@@ -177,6 +177,42 @@
     <script>
         let statusApexChart = null;
 
+        function prefersReducedMotion() {
+            return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        }
+
+        function animateStatCountUps() {
+            const values = document.querySelectorAll('.dashboard-page .sneat-stat-value[data-target]');
+
+            values.forEach((el) => {
+                const target = Number.parseInt(el.getAttribute('data-target') ?? '0', 10) || 0;
+
+                if (prefersReducedMotion()) {
+                    el.textContent = String(target);
+                    return;
+                }
+
+                const duration = 800;
+                const start = performance.now();
+
+                el.textContent = '0';
+
+                function tick(now) {
+                    const progress = Math.min((now - start) / duration, 1);
+                    const eased = 1 - Math.pow(1 - progress, 3);
+                    el.textContent = String(Math.round(target * eased));
+
+                    if (progress < 1) {
+                        requestAnimationFrame(tick);
+                    } else {
+                        el.textContent = String(target);
+                    }
+                }
+
+                requestAnimationFrame(tick);
+            });
+        }
+
         function initDashboardCharts() {
             const statusEl = document.getElementById('statusChart');
             const programEl = document.getElementById('programChart');
@@ -184,6 +220,8 @@
             if (!statusEl || !programEl) {
                 return;
             }
+
+            const reduceMotion = prefersReducedMotion();
 
             // Destroy any chart already bound to these elements (Filament's
             // SPA navigation can re-run this without a full page reload).
@@ -194,7 +232,20 @@
             // no built-in legend, 75% cutout, single aggregate total
             // centered instead of per-segment labels.
             statusApexChart = new ApexCharts(statusEl, {
-                chart: { type: 'donut', height: 200, width: '100%' },
+                chart: {
+                    type: 'donut',
+                    height: 200,
+                    width: '100%',
+                    animations: {
+                        enabled: ! reduceMotion,
+                        speed: 700,
+                        easing: 'easeout',
+                        animateGradually: {
+                            enabled: ! reduceMotion,
+                            delay: 120,
+                        },
+                    },
+                },
                 series: [{{ $totalPengisianSemasa }}, {{ $totalKekosongan }}],
                 labels: ['Pengisian Semasa', 'Kekosongan'],
                 colors: ['#10b981', '#f43f5e'],
@@ -265,6 +316,12 @@
                 options: {
                     responsive: true,
                     maintainAspectRatio: false,
+                    animation: reduceMotion
+                        ? false
+                        : {
+                            duration: 800,
+                            easing: 'easeOutQuart',
+                        },
                     plugins: {
                         legend: {
                             display: false
@@ -302,6 +359,11 @@
             });
         }
 
+        function initDashboardMotion() {
+            animateStatCountUps();
+            whenChartLibsReady(initDashboardCharts);
+        }
+
         // The Chart.js/ApexCharts <script src> tags above load from a CDN
         // asynchronously. On a hard page load the browser happens to finish
         // that before DOMContentLoaded fires, but on Filament's SPA
@@ -322,8 +384,8 @@
             setTimeout(() => whenChartLibsReady(callback, attemptsLeft - 1), 100);
         }
 
-        document.addEventListener('DOMContentLoaded', () => whenChartLibsReady(initDashboardCharts));
-        document.addEventListener('livewire:navigated', () => whenChartLibsReady(initDashboardCharts));
+        document.addEventListener('DOMContentLoaded', initDashboardMotion);
+        document.addEventListener('livewire:navigated', initDashboardMotion);
     </script>
 
     </div>
