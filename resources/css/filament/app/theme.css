@@ -1221,6 +1221,103 @@
     max-width: 100%;
 }
 
+@keyframes dashboard-fade-up {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.dashboard-page.dashboard-animate .dashboard-block,
+.dashboard-page.dashboard-animate .dashboard-stats .sneat-stat-card,
+.dashboard-page.dashboard-animate .dashboard-charts > .fi-section {
+    animation: dashboard-fade-up 0.45s ease-out both;
+}
+
+.dashboard-page.dashboard-animate .dashboard-block:nth-of-type(1) {
+    animation-delay: 0ms;
+}
+
+.dashboard-page.dashboard-animate .dashboard-stats .sneat-stat-card:nth-child(1) {
+    animation-delay: 80ms;
+}
+
+.dashboard-page.dashboard-animate .dashboard-stats .sneat-stat-card:nth-child(2) {
+    animation-delay: 160ms;
+}
+
+.dashboard-page.dashboard-animate .dashboard-stats .sneat-stat-card:nth-child(3) {
+    animation-delay: 240ms;
+}
+
+.dashboard-page.dashboard-animate .dashboard-charts > .fi-section:nth-child(1) {
+    animation-delay: 320ms;
+}
+
+.dashboard-page.dashboard-animate .dashboard-charts > .fi-section:nth-child(2) {
+    animation-delay: 400ms;
+}
+
+.dashboard-page.dashboard-animate .dashboard-block:nth-of-type(2) {
+    animation-delay: 480ms;
+}
+
+.dashboard-stats .sneat-stat-card,
+.sneat-stats-row .sneat-stat-card {
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.dashboard-stats .sneat-stat-card:hover,
+.dashboard-stats .sneat-stat-card:focus-within,
+.sneat-stats-row .sneat-stat-card:hover,
+.sneat-stats-row .sneat-stat-card:focus-within {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 20px -8px rgba(15, 23, 42, 0.18);
+}
+
+.sneat-stats-row.widget-stats-animate .sneat-stat-card {
+    animation: dashboard-fade-up 0.45s ease-out both;
+}
+
+.sneat-stats-row.widget-stats-animate .sneat-stat-card:nth-child(1) {
+    animation-delay: 0ms;
+}
+
+.sneat-stats-row.widget-stats-animate .sneat-stat-card:nth-child(2) {
+    animation-delay: 80ms;
+}
+
+.sneat-stats-row.widget-stats-animate .sneat-stat-card:nth-child(3) {
+    animation-delay: 160ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .dashboard-page.dashboard-animate .dashboard-block,
+    .dashboard-page.dashboard-animate .dashboard-stats .sneat-stat-card,
+    .dashboard-page.dashboard-animate .dashboard-charts > .fi-section,
+    .sneat-stats-row.widget-stats-animate .sneat-stat-card {
+        animation: none !important;
+    }
+
+    .dashboard-stats .sneat-stat-card,
+    .sneat-stats-row .sneat-stat-card {
+        transition: none !important;
+    }
+
+    .dashboard-stats .sneat-stat-card:hover,
+    .dashboard-stats .sneat-stat-card:focus-within,
+    .sneat-stats-row .sneat-stat-card:hover,
+    .sneat-stats-row .sneat-stat-card:focus-within {
+        transform: none;
+        box-shadow: var(--sneat-shadow-sm);
+    }
+}
+
 .dashboard-block,
 .dashboard-stats,
 .dashboard-charts {

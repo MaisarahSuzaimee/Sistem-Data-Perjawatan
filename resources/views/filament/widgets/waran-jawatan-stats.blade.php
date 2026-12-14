@@ -1,12 +1,46 @@
 <x-filament-widgets::widget class="fi-wi-stats-overview col-span-full">
-    <div class="sneat-stats-row">
+    <div
+        class="sneat-stats-row widget-stats-animate"
+        x-data
+        x-init="
+            const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            const values = $el.querySelectorAll('.sneat-stat-value[data-target]');
+
+            values.forEach((el) => {
+                const target = Number.parseInt(el.getAttribute('data-target') ?? '0', 10) || 0;
+
+                if (reduceMotion) {
+                    el.textContent = String(target);
+                    return;
+                }
+
+                const duration = 800;
+                const start = performance.now();
+                el.textContent = '0';
+
+                const tick = (now) => {
+                    const progress = Math.min((now - start) / duration, 1);
+                    const eased = 1 - Math.pow(1 - progress, 3);
+                    el.textContent = String(Math.round(target * eased));
+
+                    if (progress < 1) {
+                        requestAnimationFrame(tick);
+                    } else {
+                        el.textContent = String(target);
+                    }
+                };
+
+                requestAnimationFrame(tick);
+            });
+        "
+    >
 
         {{-- Jumlah Penempatan --}}
         <div class="sneat-stat-card">
             <div class="sneat-stat-inner">
                 <div>
                     <p class="sneat-stat-label">Jawatan</p>
-                    <h3 class="sneat-stat-value">{{ $currentTotal }}</h3>
+                    <h3 class="sneat-stat-value" data-target="{{ $currentTotal }}">{{ $currentTotal }}</h3>
                     {{-- <p class="sneat-stat-desc">
                         @if($yoyChangePct === null)
                             Tiada data tahun {{ $previousYear }}
@@ -28,7 +62,7 @@
             <div class="sneat-stat-inner">
                 <div>
                     <p class="sneat-stat-label">Isi</p>
-                    <h3 class="sneat-stat-value">{{ $pengisian }}</h3>
+                    <h3 class="sneat-stat-value" data-target="{{ $pengisian }}">{{ $pengisian }}</h3>
                     {{-- <p class="sneat-stat-desc sneat-stat-desc--success">
                         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
                             <path fill-rule="evenodd" d="M10 17a.75.75 0 0 1-.75-.75V5.612L5.29 9.77a.75.75 0 0 1-1.08-1.04l5.25-5.5a.75.75 0 0 1 1.08 0l5.25 5.5a.75.75 0 1 1-1.08 1.04l-3.96-4.158V16.25A.75.75 0 0 1 10 17Z" clip-rule="evenodd" />
@@ -49,7 +83,7 @@
             <div class="sneat-stat-inner">
                 <div>
                     <p class="sneat-stat-label">Kosong</p>
-                    <h3 class="sneat-stat-value">{{ $kekosongan }}</h3>
+                    <h3 class="sneat-stat-value" data-target="{{ $kekosongan }}">{{ $kekosongan }}</h3>
                     {{-- <p class="sneat-stat-desc sneat-stat-desc--danger">
                         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
                             <path fill-rule="evenodd" d="M10 3a.75.75 0 0 1 .75.75v10.638l3.96-4.158a.75.75 0 1 1 1.08 1.04l-5.25 5.5a.75.75 0 0 1-1.08 0l-5.25-5.5a.75.75 0 1 1 1.08-1.04l3.96 4.158V3.75A.75.75 0 0 1 10 3Z" clip-rule="evenodd" />
