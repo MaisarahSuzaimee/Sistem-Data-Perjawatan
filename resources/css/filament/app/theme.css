@@ -2136,21 +2136,26 @@ td.fi-ta-selection-cell {
     transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-/* Role user: Maklumat Waran stays locked without the gray disabled fill */
-.fi-input-wrp.fi-locked-plain.fi-disabled {
+/* Role user: Maklumat Jawatan stays locked without the gray disabled fill */
+.fi-input-wrp.fi-locked-plain.fi-disabled,
+.fi-input-wrp.fi-locked-plain:has(input[readonly]) {
     background-color: #fff !important;
     opacity: 1 !important;
 }
 
 .fi-input-wrp.fi-locked-plain.fi-disabled .fi-select-input,
 .fi-input-wrp.fi-locked-plain.fi-disabled .fi-select-input.fi-disabled,
-.fi-input-wrp.fi-locked-plain .fi-disabled {
+.fi-input-wrp.fi-locked-plain .fi-disabled,
+.fi-input-wrp.fi-locked-plain input[readonly],
+.fi-input-wrp.fi-locked-plain .fi-badge,
+.fi-input-wrp.fi-locked-plain .fi-select-input-value {
     opacity: 1 !important;
     color: var(--sneat-text-main) !important;
     -webkit-text-fill-color: var(--sneat-text-main) !important;
 }
 
-.dark .fi-input-wrp.fi-locked-plain.fi-disabled {
+.dark .fi-input-wrp.fi-locked-plain.fi-disabled,
+.dark .fi-input-wrp.fi-locked-plain:has(input[readonly]) {
     background-color: rgba(255, 255, 255, 0.04) !important;
 }
 

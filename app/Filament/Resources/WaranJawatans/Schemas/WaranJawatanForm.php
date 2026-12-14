@@ -25,6 +25,22 @@ use Filament\Schemas\Schema;
 
 class WaranJawatanForm
 {
+    protected static function isMaklumatJawatanLocked(): bool
+    {
+        return ! auth()->user()?->isSuperadmin()
+            && ! auth()->user()?->isAdmin();
+    }
+
+    /**
+     * @return array{class?: string}
+     */
+    protected static function lockedPlainAttributes(): array
+    {
+        return static::isMaklumatJawatanLocked()
+            ? ['class' => 'fi-locked-plain']
+            : [];
+    }
+
     public static function configure(Schema $schema): Schema
     {
         return $schema
@@ -119,6 +135,23 @@ class WaranJawatanForm
 
                         Tab::make('Maklumat Jawatan')
                             ->schema([
+                                TextInput::make('no_waran_display')
+                                    ->label('No Waran')
+                                    ->disabled()
+                                    ->dehydrated(false)
+                                    ->extraAttributes(fn (): array => static::lockedPlainAttributes())
+                                    ->afterStateHydrated(function (TextInput $component, $state, $record): void {
+                                        $component->state(
+                                            $record?->waran?->no_waran
+                                                ?: $record?->waranTolak?->no_waran
+                                                ?: '-'
+                                        );
+                                    }),
+                                TextInput::make('butiran')
+                                    ->required()
+                                    ->maxLength(255)
+                                    ->readonly(fn (): bool => static::isMaklumatJawatanLocked())
+                                    ->extraAttributes(fn (): array => static::lockedPlainAttributes()),
                                 Select::make('aktiviti_id')
                                     ->required()
                                     ->options(function () {
@@ -149,18 +182,9 @@ class WaranJawatanForm
                                         $set('unit_id', null);
                                         $set('subunit_id', null);
                                     })
-                                    ->columns(1)
-                                    ->disabled(
-                                        fn () => ! auth()->user()?->isSuperadmin()
-                                        && ! auth()->user()?->isAdmin()
-                                    ),
-                                TextInput::make('butiran')
-                                    ->required()
-                                    ->maxLength(255)
-                                    ->readonly(
-                                        fn () => ! auth()->user()?->isSuperadmin()
-                                        && ! auth()->user()?->isAdmin()
-                                    ),
+                                    ->columnSpanFull()
+                                    ->disabled(fn (): bool => static::isMaklumatJawatanLocked())
+                                    ->extraAttributes(fn (): array => static::lockedPlainAttributes()),
                                 Select::make('jawatan_ids')
                                     ->label('Jawatan')
                                     ->multiple()
@@ -172,10 +196,8 @@ class WaranJawatanForm
                                     ->searchable()
                                     ->preload()
                                     ->live()
-                                    ->disabled(
-                                        fn () => ! auth()->user()?->isSuperadmin()
-                                        && ! auth()->user()?->isAdmin()
-                                    ),
+                                    ->disabled(fn (): bool => static::isMaklumatJawatanLocked())
+                                    ->extraAttributes(fn (): array => static::lockedPlainAttributes()),
 
                                 Select::make('gred_ids')
                                     ->label('Gred')
@@ -195,7 +217,8 @@ class WaranJawatanForm
                                             ->pluck('greds.kod_gred', 'greds.id')
                                             ->toArray();
                                     })
-                                    ->disabled(fn (Get $get) => blank($get('jawatan_ids')))
+                                    ->disabled(fn (Get $get): bool => blank($get('jawatan_ids')) || static::isMaklumatJawatanLocked())
+                                    ->extraAttributes(fn (): array => static::lockedPlainAttributes())
                                     ->searchable()
                                     ->preload()
                                     ->multiple()
@@ -217,11 +240,9 @@ class WaranJawatanForm
                                         : null)
                                     ->disabled(
                                         fn (Get $get): bool => blank($get('aktiviti_id'))
-                                            || (
-                                                ! auth()->user()?->isSuperadmin()
-                                                && ! auth()->user()?->isAdmin()
-                                            )
+                                            || static::isMaklumatJawatanLocked()
                                     )
+                                    ->extraAttributes(fn (): array => static::lockedPlainAttributes())
                                     ->afterStateUpdated(function (Set $set): void {
                                         $set('bahagian_id', null);
                                         $set('unit_id', null);
@@ -259,10 +280,8 @@ class WaranJawatanForm
                                         ) ? $state : null;
                                     })
                                     ->columnSpanFull()
-                                    ->disabled(
-                                        fn () => ! auth()->user()?->isSuperadmin()
-                                        && ! auth()->user()?->isAdmin()
-                                    )
+                                    ->disabled(fn (): bool => static::isMaklumatJawatanLocked())
+                                    ->extraAttributes(fn (): array => static::lockedPlainAttributes())
                                     ->afterStateUpdated(function (Set $set): void {
                                         $set('unit_id', null);
                                         $set('subunit_id', null);
@@ -300,10 +319,8 @@ class WaranJawatanForm
                                     ->live()
                                     ->nullable()
                                     ->columnSpanFull()
-                                    ->disabled(
-                                        fn () => ! auth()->user()?->isSuperadmin()
-                                        && ! auth()->user()?->isAdmin()
-                                    )
+                                    ->disabled(fn (): bool => static::isMaklumatJawatanLocked())
+                                    ->extraAttributes(fn (): array => static::lockedPlainAttributes())
                                     ->afterStateUpdated(fn (Set $set) => $set('subunit_id', null)),
 
                                 Select::make('subunit_id')
@@ -330,9 +347,9 @@ class WaranJawatanForm
                                             return true;
                                         }
 
-                                        return ! auth()->user()?->isSuperadmin()
-                                            && ! auth()->user()?->isAdmin();
-                                    }),
+                                        return static::isMaklumatJawatanLocked();
+                                    })
+                                    ->extraAttributes(fn (): array => static::lockedPlainAttributes()),
 
                             ]),
                     ])

@@ -66,10 +66,12 @@ class EditWaranJawatan extends EditRecord
             // ViewAction::make(),
             DeleteAction::make()
                 ->label('Padam')
+                ->visible(fn (): bool => ! auth()->user()?->isUser())
                 ->before(function (DeleteAction $action, WaranJawatan $record): void {
                     BlockedPegawaiDelete::haltIfAssigned($action, $record->hasAssignedPegawai());
                 }),
             ForceDeleteAction::make()
+                ->visible(fn (): bool => ! auth()->user()?->isUser())
                 ->before(function (ForceDeleteAction $action, WaranJawatan $record): void {
                     BlockedPegawaiDelete::haltIfAssigned($action, $record->hasAssignedPegawai());
                 }),

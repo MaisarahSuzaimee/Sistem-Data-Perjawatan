@@ -2,6 +2,8 @@
 
 namespace App\Filament\Resources\WaranJawatans\Tables;
 
+use App\Filament\Resources\LetakJawatans\LetakJawatanResource;
+use App\Filament\Resources\Pencens\PencenResource;
 use App\Filament\Resources\WaranJawatans\Schemas\WaranJawatanInfolist;
 use App\Filament\Resources\WaranJawatans\WaranJawatanResource;
 use App\Filament\Support\BlockedPegawaiDelete;
@@ -31,6 +33,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\HtmlString;
 use Illuminate\Validation\ValidationException;
 
 class WaranJawatansTable
@@ -52,14 +55,7 @@ class WaranJawatansTable
                     return $query;
                 }
 
-                return $query
-                    ->orderBy(
-                        Waran::query()
-                            ->select('no_waran')
-                            ->whereColumn('warans.id', 'waran_jawatans.waran_id')
-                            ->limit(1)
-                    )
-                    ->orderBy('waran_jawatans.butiran');
+                return $query->orderByDesc('waran_jawatans.updated_at');
             })
             ->columns([
                 TextColumn::make('no')
@@ -324,7 +320,29 @@ class WaranJawatansTable
                                     ->live(),
                                 Placeholder::make('penamatan_prerequisite')
                                     ->hiddenLabel()
-                                    ->content(BuangPegawaiFromWaranService::PENAMATAN_PREREQUISITE_MESSAGE)
+                                    ->content(function (): HtmlString {
+                                        $linkClass = 'font-semibold underline underline-offset-2 hover:opacity-80';
+                                        $pencenUrl = e(PencenResource::getUrl('index'));
+                                        $letakUrl = e(LetakJawatanResource::getUrl('index'));
+
+                                        $message = 'Sila tambah maklumat pegawai di bahagian '
+                                            .'<a href="'.$pencenUrl.'" class="'.$linkClass.'">Penamatan Perkhidmatan</a>'
+                                            .' atau '
+                                            .'<a href="'.$letakUrl.'" class="'.$linkClass.'">Letak Jawatan</a>'
+                                            .' terlebih dahulu.';
+
+                                        return new HtmlString(
+                                            '<div class="flex gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200">'
+                                            .'<svg class="mt-0.5 size-5 shrink-0 text-amber-600 dark:text-amber-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">'
+                                            .'<path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z" />'
+                                            .'</svg>'
+                                            .'<div>'
+                                            .'<p class="font-medium">Maklumat diperlukan</p>'
+                                            .'<p class="mt-1 text-amber-800/90 dark:text-amber-200/90">'.$message.'</p>'
+                                            .'</div>'
+                                            .'</div>'
+                                        );
+                                    })
                                     ->visible(fn (Get $get): bool => (int) $get('jenis_pergerakan') === JenisPergerakan::PENAMATAN_PERKHIDMATAN->value
                                         && ! $hasPenamatan),
                                 DatePicker::make('tarikh_putus_sandang')
