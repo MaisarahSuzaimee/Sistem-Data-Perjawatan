@@ -3,7 +3,6 @@
 namespace App\Filament\Resources\WaranJawatans\Widgets;
 
 use App\Models\WaranJawatan;
-use Carbon\Carbon;
 use Filament\Widgets\StatsOverviewWidget;
 
 class WaranJawatanStats extends StatsOverviewWidget
@@ -20,26 +19,13 @@ class WaranJawatanStats extends StatsOverviewWidget
 
     public float $kekosonganPct = 0;
 
-    public ?float $yoyChangePct = null;
-
-    public int $previousYear = 0;
-
     public function mount(): void
     {
-        $currentYear = Carbon::now()->year;
-        $this->previousYear = $currentYear - 1;
-
-        $this->currentTotal = WaranJawatan::whereYear('created_at', $currentYear)->count();
-        $previousTotal = WaranJawatan::whereYear('created_at', $this->previousYear)->count();
         $total = WaranJawatan::count();
 
+        $this->currentTotal = $total;
         $this->pengisian = WaranJawatan::whereNotNull('pegawai_id')->count();
-        $this->kekosongan = $total - $this->pengisian;
-
-        $this->yoyChangePct = $previousTotal
-            ? round((($this->currentTotal - $previousTotal) / $previousTotal) * 100, 1)
-            : null;
-
+        $this->kekosongan = max(0, $total - $this->pengisian);
         $this->pengisianPct = $total ? round(($this->pengisian / $total) * 100, 1) : 0;
         $this->kekosonganPct = $total ? round(($this->kekosongan / $total) * 100, 1) : 0;
     }
