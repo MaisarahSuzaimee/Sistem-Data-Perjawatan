@@ -62,12 +62,12 @@ class Dashboard extends Page
                     'style' => 'background:transparent;border:none;box-shadow:none;padding:0;cursor:default;opacity:1;font-weight:500;',
                 ]),
             Action::make('transferNotice')
-                ->label('Pegawai Baharu Di PTJ')
+                ->label('Makluman Pegawai Baharu')
                 ->color('primary')
                 ->extraAttributes([
                     'class' => 'hidden',
                 ])
-                ->modalHeading('Pegawai Baharu Di PTJ')
+                ->modalHeading('Makluman Pegawai Baharu')
                 ->modalContent(fn (): HtmlString => new HtmlString(
                     Blade::render('filament.pages.partials.transfer-notice', [
                         'transfers' => $this->transferNoticeItems(),

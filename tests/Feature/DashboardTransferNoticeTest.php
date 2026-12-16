@@ -128,7 +128,7 @@ it('opens transfer notice modal on dashboard and marks notifications read on fah
 
     Notification::make()
         ->title(BuangPegawaiFromWaranService::TRANSFER_NOTIFICATION_TITLE)
-        ->body("Pegawai {$pegawai->nama} ({$pegawai->nokp}) telah ditambah ke PTJ anda oleh ADMIN dari PTJ ASAL.")
+        ->body("Telah berpindah dari PTJ ASAL ke {$ptj->nama_ptj}.")
         ->success()
         ->viewData([
             'category' => BuangPegawaiFromWaranService::TRANSFER_NOTIFICATION_CATEGORY,

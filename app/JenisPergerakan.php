@@ -7,6 +7,7 @@ enum JenisPergerakan: int
     case PERTUKARAN_DALAMAN = 1;
     case PERTUKARAN_LUARAN = 2;
     case PENAMATAN_PERKHIDMATAN = 3;
+    case RALAT = 4;
 
     public function label(): string
     {
@@ -14,6 +15,7 @@ enum JenisPergerakan: int
             self::PERTUKARAN_DALAMAN => 'Pertukaran Dalaman',
             self::PERTUKARAN_LUARAN => 'Pertukaran Luaran',
             self::PENAMATAN_PERKHIDMATAN => 'Penamatan Perkhidmatan / Letak Jawatan',
+            self::RALAT => 'Ralat',
         };
     }
 

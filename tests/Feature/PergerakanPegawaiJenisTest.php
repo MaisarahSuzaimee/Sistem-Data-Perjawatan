@@ -27,6 +27,7 @@ it('maps jenis pergerakan values to labels', function () {
         1 => 'Pertukaran Dalaman',
         2 => 'Pertukaran Luaran',
         3 => 'Penamatan Perkhidmatan / Letak Jawatan',
+        4 => 'Ralat',
     ]);
 
     $pergerakan = PergerakanPegawai::create([

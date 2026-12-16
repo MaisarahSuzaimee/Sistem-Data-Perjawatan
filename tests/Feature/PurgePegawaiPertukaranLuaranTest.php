@@ -209,8 +209,7 @@ it('applies pending pertukaran dalaman on or after tarikh putus sandang', functi
     $data = json_decode($notification->data, true);
 
     expect($data['title'] ?? null)->toBe(BuangPegawaiFromWaranService::TRANSFER_NOTIFICATION_TITLE)
-        ->and($data['body'] ?? '')->toContain('Sistem')
-        ->and($data['body'] ?? '')->toContain('PTJ DALAMAN SUMBER');
+        ->and($data['body'] ?? '')->toBe('Telah berpindah dari PTJ DALAMAN SUMBER ke PTJ DALAMAN DEST.');
 });
 
 it('deactivates and detaches pegawai on or after tarikh putus sandang', function () {

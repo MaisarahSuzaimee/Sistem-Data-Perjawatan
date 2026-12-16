@@ -259,10 +259,10 @@ it('applies due pertukaran dalaman on save: updates ptj, detaches pegawai, and n
     $data = json_decode($notification->data, true);
 
     expect($data['title'] ?? null)->toBe(BuangPegawaiFromWaranService::TRANSFER_NOTIFICATION_TITLE)
+        ->and($data['title'] ?? null)->toBe('Makluman Pegawai Baharu')
         ->and($data['viewData']['category'] ?? null)->toBe(BuangPegawaiFromWaranService::TRANSFER_NOTIFICATION_CATEGORY)
         ->and($data['viewData']['pegawai_id'] ?? null)->toBe($pegawai->id)
-        ->and($data['body'] ?? '')->toContain('AHMAD BIN ALI')
-        ->and($data['body'] ?? '')->toContain('PTJ SUMBER');
+        ->and($data['body'] ?? '')->toBe('Telah berpindah dari PTJ SUMBER ke PTJ DESTINASI.');
 });
 
 it('defers future pertukaran dalaman without detaching waran, changing ptj, or notifying', function () {
@@ -402,8 +402,7 @@ it('notifies destination ptj users when admin performs due cross-ptj pertukaran 
 
     expect($data['title'] ?? null)->toBe(BuangPegawaiFromWaranService::TRANSFER_NOTIFICATION_TITLE)
         ->and($data['viewData']['category'] ?? null)->toBe(BuangPegawaiFromWaranService::TRANSFER_NOTIFICATION_CATEGORY)
-        ->and($data['body'] ?? '')->toContain('ADMIN TRANSFER PEGAWAI')
-        ->and($data['body'] ?? '')->toContain('PTJ ASAL');
+        ->and($data['body'] ?? '')->toBe('Telah berpindah dari PTJ ASAL ke PTJ BARU.');
 });
 
 it('does not notify when role user keeps the same ptj for due pertukaran dalaman', function () {
@@ -895,6 +894,55 @@ it('detaches waran on due penamatan when letak jawatan exists', function () {
         ->and($pergerakan->letak_jawatan_id)->toBe($letak->id)
         ->and($pergerakan->pencen_id)->toBeNull()
         ->and($pergerakan->jenis_pergerakan)->toBe(JenisPergerakan::PENAMATAN_PERKHIDMATAN);
+});
+
+it('detaches pegawai immediately for ralat without changing status or ptj', function () {
+    $ptj = Ptj::create(['nama_ptj' => 'PTJ RALAT', 'kod_ptj' => 2601]);
+
+    $actor = User::create([
+        'name' => 'USER RALAT',
+        'email' => 'user-ralat@moh.gov.my',
+        'password' => bcrypt('password'),
+        'nokp' => '880101015540',
+        'status' => true,
+        'role' => 3,
+        'ptj_id' => $ptj->id,
+    ]);
+
+    $this->actingAs($actor);
+
+    $pegawai = Pegawai::withoutGlobalScopes()->create([
+        'nama' => 'RALAT PEGAWAI',
+        'nokp' => '900101015540',
+        'ptj_id' => $ptj->id,
+        'status' => Pegawai::STATUS_AKTIF,
+    ]);
+
+    $waran = Waran::create([
+        'no_waran' => 'WP BUANG-RALAT/2026',
+        'jenis' => 'Tambah',
+        'jik' => 1,
+    ]);
+
+    $waranJawatan = WaranJawatan::create([
+        'waran_id' => $waran->id,
+        'pegawai_id' => $pegawai->id,
+        'ptj_id' => $ptj->id,
+        'status' => 'active',
+        'is_kup' => false,
+    ]);
+
+    app(BuangPegawaiFromWaranService::class)->handle($waranJawatan, [
+        'jenis_pergerakan' => JenisPergerakan::RALAT->value,
+        'catatan' => 'Salah assign',
+    ], $actor);
+
+    $pegawai->refresh();
+
+    expect($waranJawatan->fresh()->pegawai_id)->toBeNull()
+        ->and($pegawai->status)->toBe(Pegawai::STATUS_AKTIF)
+        ->and($pegawai->ptj_id)->toBe($ptj->id)
+        ->and(PergerakanPegawai::query()->count())->toBe(0);
 });
 
 it('blocks role user from removing kup penyandang', function () {

@@ -20,7 +20,7 @@ use Illuminate\Validation\ValidationException;
 
 class BuangPegawaiFromWaranService
 {
-    public const TRANSFER_NOTIFICATION_TITLE = 'Pegawai Baharu Di PTJ';
+    public const TRANSFER_NOTIFICATION_TITLE = 'Makluman Pegawai Baharu';
 
     public const TRANSFER_NOTIFICATION_CATEGORY = 'pertukaran_dalaman';
 
@@ -67,10 +67,22 @@ class BuangPegawaiFromWaranService
             JenisPergerakan::PERTUKARAN_DALAMAN => $this->handlePertukaranDalaman($record, $pegawai, $data, $actor),
             JenisPergerakan::PERTUKARAN_LUARAN => $this->handlePertukaranLuaran($record, $pegawai, $data),
             JenisPergerakan::PENAMATAN_PERKHIDMATAN => $this->handlePenamatanPerkhidmatan($record, $pegawai, $data),
+            JenisPergerakan::RALAT => $this->handleRalat($record, $pegawai, $data),
             default => throw ValidationException::withMessages([
                 'jenis_pergerakan' => 'Jenis pergerakan ini belum tersedia.',
             ]),
         };
+    }
+
+    /**
+     * Correction: detach pegawai from waran immediately without changing pegawai status/PTJ
+     * and without creating a pergerakan_pegawai record.
+     *
+     * @param  array{catatan?: string|null}  $data
+     */
+    protected function handleRalat(WaranJawatan $record, Pegawai $pegawai, array $data): void
+    {
+        $record->update(['pegawai_id' => null]);
     }
 
     public function hasPenamatanRecord(Pegawai $pegawai): bool
@@ -445,11 +457,11 @@ class BuangPegawaiFromWaranService
         }
 
         $sourcePtjName = Ptj::query()->find($previousPtjId)?->nama_ptj ?? 'PTJ lain';
-        $actorName = $actor?->name ?? 'Sistem';
+        $destinationPtjName = Ptj::query()->find($newPtjId)?->nama_ptj ?? 'PTJ baharu';
 
         Notification::make()
             ->title(self::TRANSFER_NOTIFICATION_TITLE)
-            ->body("Pegawai {$pegawai->nama} ({$pegawai->nokp}) telah ditambah ke PTJ anda oleh {$actorName} dari {$sourcePtjName}.")
+            ->body("Telah berpindah dari {$sourcePtjName} ke {$destinationPtjName}.")
             ->success()
             ->viewData([
                 'category' => self::TRANSFER_NOTIFICATION_CATEGORY,
