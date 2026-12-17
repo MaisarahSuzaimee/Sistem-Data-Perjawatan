@@ -303,7 +303,7 @@ class WaranJawatansTable
                             $pegawai = Pegawai::withoutGlobalScopes()->find($record->pegawai_id);
 
                             return [
-                                'jenis_pergerakan' => JenisPergerakan::PERTUKARAN_DALAMAN->value,
+                                'jenis_pergerakan' => null,
                                 'ptj_id' => $pegawai?->ptj_id,
                             ];
                         })

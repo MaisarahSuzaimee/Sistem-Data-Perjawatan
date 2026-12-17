@@ -22,8 +22,16 @@ class EditWaranJawatan extends EditRecord
 
     protected function getSaveFormAction(): Action
     {
-        return parent::getSaveFormAction()
-            ->label('Simpan');
+        // Do not use ->submit('save'): native form submit bypasses confirmation.
+        return Action::make('save')
+            ->label('Simpan')
+            ->requiresConfirmation()
+            ->modalHeading('Pengesahan')
+            ->modalDescription('Selepas simpan, nama penyandang (pegawai) tidak boleh dikemaskini di sini. Sebarang perubahan pegawai perlu dibuat melalui fungsi Buang Pegawai. Teruskan simpan?')
+            ->modalSubmitActionLabel('Ya, Simpan')
+            ->modalCancelActionLabel('Batal')
+            ->action(fn () => $this->save())
+            ->keyBindings(['mod+s']);
     }
 
     protected function getCancelFormAction(): Action

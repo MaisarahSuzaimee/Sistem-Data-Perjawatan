@@ -160,6 +160,7 @@ class WaranJawatanForm
                                     ->readonly(fn (): bool => static::isMaklumatJawatanLocked())
                                     ->extraAttributes(fn (): array => static::lockedPlainAttributes()),
                                 Select::make('aktiviti_id')
+                                    ->label('Aktiviti')
                                     ->required()
                                     ->options(function () {
 
@@ -191,6 +192,12 @@ class WaranJawatanForm
                                     })
                                     ->columnSpanFull()
                                     ->disabled(fn (): bool => static::isMaklumatJawatanLocked())
+                                    ->extraAttributes(fn (): array => static::lockedPlainAttributes()),
+                                TextInput::make('paparan_jawatan')
+                                    ->label('Paparan Jawatan')
+                                    ->maxLength(255)
+                                    ->columnSpanFull()
+                                    ->readonly(fn (): bool => static::isMaklumatJawatanLocked())
                                     ->extraAttributes(fn (): array => static::lockedPlainAttributes()),
                                 Select::make('jawatan_ids')
                                     ->label('Jawatan')
