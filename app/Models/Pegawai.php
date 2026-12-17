@@ -2,13 +2,37 @@
 
 namespace App\Models;
 
+use App\JenisPergerakan;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Carbon;
 
 class Pegawai extends Model
 {
     use SoftDeletes;
+
+    public const STATUS_AKTIF = 'aktif';
+
+    public const STATUS_TIDAK_AKTIF = 'tidak_aktif';
+
+    /**
+     * @return array<string, string>
+     */
+    public static function statusOptions(): array
+    {
+        return [
+            self::STATUS_AKTIF => 'Aktif',
+            self::STATUS_TIDAK_AKTIF => 'Tidak Aktif',
+        ];
+    }
+
+    public function isAktif(): bool
+    {
+        return ($this->status ?? self::STATUS_AKTIF) === self::STATUS_AKTIF;
+    }
 
     protected $fillable = [
         'ptj_id',
@@ -35,6 +59,7 @@ class Pegawai extends Model
         'emel',
         'ada_unit',
         'ada_subunit',
+        'status',
     ];
 
     protected static function booted()
@@ -96,9 +121,34 @@ class Pegawai extends Model
         return $this->hasOne(PegawaiKontrak::class);
     }
 
-    public function waranJawatan()
+    public function waranJawatan(): HasOne
     {
         return $this->hasOne(WaranJawatan::class, 'pegawai_id');
+    }
+
+    public function pergerakanPegawais(): HasMany
+    {
+        return $this->hasMany(PergerakanPegawai::class);
+    }
+
+    public function activePertukaranLuaranPergerakans(): HasMany
+    {
+        return $this->pergerakanPegawais()
+            ->where('jenis_pergerakan', JenisPergerakan::PERTUKARAN_LUARAN->value);
+    }
+
+    public function hasActivePertukaranLuaran(): bool
+    {
+        return $this->activePertukaranLuaranPergerakans()->exists();
+    }
+
+    public function isLockedByPertukaranLuaran(?Carbon $on = null): bool
+    {
+        $on ??= now()->startOfDay();
+
+        return $this->activePertukaranLuaranPergerakans()
+            ->whereDate('tarikh_putus_sandang', '<=', $on->toDateString())
+            ->exists();
     }
 
     /**

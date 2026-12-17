@@ -80,7 +80,7 @@ class WaranJawatanResource extends Resource
     {
         return parent::getEloquentQuery()
             ->listed()
-            ->with(['aktiviti.program', 'pegawai.ptj', 'ptj', 'bahagian', 'unit', 'subunit', 'waran', 'tbk']);
+            ->with(['aktiviti.program', 'pegawai.ptj', 'ptj', 'bahagian', 'unit', 'subunit', 'waran', 'waranTolak', 'tbk']);
     }
 
     public static function getRecordRouteBindingEloquentQuery(): Builder

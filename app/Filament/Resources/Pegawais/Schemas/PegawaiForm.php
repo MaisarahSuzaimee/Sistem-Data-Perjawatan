@@ -609,6 +609,13 @@ class PegawaiForm
                                 ->visible(fn (?Pegawai $record): bool => static::isForeignPtjReadonly($record))
                                 ->columnSpanFull(),
 
+                            Select::make('status')
+                                ->label('Status')
+                                ->required()
+                                ->default(Pegawai::STATUS_AKTIF)
+                                ->options(Pegawai::statusOptions())
+                                ->native(false),
+
                         ]),
 
                     Step::make('Jenis Lantikan')

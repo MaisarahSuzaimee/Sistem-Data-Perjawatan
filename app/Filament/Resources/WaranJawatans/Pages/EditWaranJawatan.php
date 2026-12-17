@@ -22,8 +22,16 @@ class EditWaranJawatan extends EditRecord
 
     protected function getSaveFormAction(): Action
     {
-        return parent::getSaveFormAction()
-            ->label('Simpan');
+        // Do not use ->submit('save'): native form submit bypasses confirmation.
+        return Action::make('save')
+            ->label('Simpan')
+            ->requiresConfirmation()
+            ->modalHeading('Pengesahan')
+            ->modalDescription('Selepas simpan, nama penyandang (pegawai) tidak boleh dikemaskini di sini. Sebarang perubahan pegawai perlu dibuat melalui fungsi Buang Pegawai. Teruskan simpan?')
+            ->modalSubmitActionLabel('Ya, Simpan')
+            ->modalCancelActionLabel('Batal')
+            ->action(fn () => $this->save())
+            ->keyBindings(['mod+s']);
     }
 
     protected function getCancelFormAction(): Action
@@ -66,10 +74,12 @@ class EditWaranJawatan extends EditRecord
             // ViewAction::make(),
             DeleteAction::make()
                 ->label('Padam')
+                ->visible(fn (): bool => ! auth()->user()?->isUser())
                 ->before(function (DeleteAction $action, WaranJawatan $record): void {
                     BlockedPegawaiDelete::haltIfAssigned($action, $record->hasAssignedPegawai());
                 }),
             ForceDeleteAction::make()
+                ->visible(fn (): bool => ! auth()->user()?->isUser())
                 ->before(function (ForceDeleteAction $action, WaranJawatan $record): void {
                     BlockedPegawaiDelete::haltIfAssigned($action, $record->hasAssignedPegawai());
                 }),

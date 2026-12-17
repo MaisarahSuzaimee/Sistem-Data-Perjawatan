@@ -371,21 +371,7 @@ class WaransTable
 
     public static function aktivitiCellHtml(Waran $record): string
     {
-        $items = $record->aktivitiListItems();
-
-        if ($items->isEmpty()) {
-            return '-';
-        }
-
-        $visible = $items->take(3);
-        $html = $visible->implode('<br>');
-        $extra = $items->count() - $visible->count();
-
-        if ($extra > 0) {
-            $html .= '<div class="fi-program-matrix-more">'.e(__('filament-tables::table.columns.text.more_list_items', ['count' => $extra])).'</div>';
-        }
-
-        return $html;
+        return static::summaryListCellHtml($record->aktivitiListItems());
     }
 
     public static function aktivitiModalContent(Waran $record): HtmlString
@@ -407,14 +393,24 @@ class WaransTable
 
     public static function penempatanCellHtml(Waran $record): string
     {
-        $items = $record->penempatanListItems();
+        return static::summaryListCellHtml($record->penempatanListItems());
+    }
 
+    /**
+     * @param  \Illuminate\Support\Collection<int, string>  $items
+     */
+    public static function summaryListCellHtml($items): string
+    {
         if ($items->isEmpty()) {
             return '-';
         }
 
         $visible = $items->take(3);
-        $html = $visible->implode('<br>');
+        $lis = $visible
+            ->map(fn (string $item): string => '<li class="fi-waran-summary-list-item">'.$item.'</li>')
+            ->implode('');
+
+        $html = '<ul class="fi-waran-summary-list">'.$lis.'</ul>';
         $extra = $items->count() - $visible->count();
 
         if ($extra > 0) {

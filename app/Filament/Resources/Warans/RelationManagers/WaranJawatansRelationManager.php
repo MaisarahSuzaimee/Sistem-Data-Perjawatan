@@ -33,6 +33,7 @@ use Filament\Actions\RestoreAction;
 use Filament\Actions\RestoreBulkAction;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\Checkbox;
+use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -55,6 +56,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\HtmlString;
 
 class WaranJawatansRelationManager extends RelationManager
 {
@@ -72,6 +74,22 @@ class WaranJawatansRelationManager extends RelationManager
     public string $panelMode = 'penempatan';
 
     public string $viewMode = 'penempatan';
+
+    protected static function isMaklumatWaranLocked(): bool
+    {
+        return ! auth()->user()?->isSuperadmin()
+            && ! auth()->user()?->isAdmin();
+    }
+
+    /**
+     * @return array{class?: string}
+     */
+    protected static function lockedPlainAttributes(): array
+    {
+        return static::isMaklumatWaranLocked()
+            ? ['class' => 'fi-locked-plain']
+            : [];
+    }
 
     public function isPenempatanPanel(): bool
     {
@@ -178,6 +196,31 @@ class WaranJawatansRelationManager extends RelationManager
         return $data;
     }
 
+    /**
+     * Form modal submit uses wire:submit and skips requiresConfirmation.
+     * Hide the default submit and confirm via a footer action, then call the mounted EditAction.
+     */
+    protected function configureEditSaveConfirmation(EditAction $action): EditAction
+    {
+        return $action
+            ->modalCancelActionLabel('Batal')
+            ->modalSubmitAction(false)
+            ->extraModalFooterActions(fn (): array => [
+                Action::make('confirmSave')
+                    ->label('Simpan')
+                    ->color('primary')
+                    ->requiresConfirmation()
+                    ->modalHeading('Pengesahan')
+                    ->modalDescription('Selepas simpan, nama penyandang (pegawai) tidak boleh dikemaskini di sini. Sebarang perubahan pegawai perlu dibuat melalui fungsi Buang Pegawai. Teruskan simpan?')
+                    ->modalSubmitActionLabel('Ya, Simpan')
+                    ->modalCancelActionLabel('Batal')
+                    ->action(function (): void {
+                        $this->unmountAction(canCancelParentActions: false);
+                        $this->callMountedAction();
+                    }),
+            ]);
+    }
+
     public function getTabs(): array
     {
         $tabs = [
@@ -272,26 +315,23 @@ class WaranJawatansRelationManager extends RelationManager
                                         $set('subunit_id', null);
                                     })
                                     ->columns(1)
-                                    ->disabled(
-                                        fn () => ! auth()->user()?->isSuperadmin()
-                                            && ! auth()->user()?->isAdmin()
-                                    ),
+                                    ->disabled(fn (): bool => static::isMaklumatWaranLocked())
+                                    ->dehydrated()
+                                    ->extraAttributes(fn (): array => static::lockedPlainAttributes()),
 
                                 TextInput::make('butiran')
                                     ->required()
                                     ->maxLength(255)
-                                    ->readonly(
-                                        fn () => ! auth()->user()?->isSuperadmin()
-                                            && ! auth()->user()?->isAdmin()
-                                    ),
+                                    ->readonly(fn (): bool => static::isMaklumatWaranLocked())
+                                    ->extraAttributes(fn (): array => static::lockedPlainAttributes()),
 
                                 TextInput::make('paparan_jawatan')
                                     ->label('Paparan jawatan')
                                     ->placeholder('cth: Timbalan Pengarah, Pakar Pergigian, Pegawai Pergigian, Gred UG14/Pakar UG15')
-                                    ->helperText('Nama penuh jawatan mengikut waran.'),
-                                // // or with an icon-style hint:
-                                // ->hint('Mengikut waran')
-                                // ->hintIcon('heroicon-m-information-circle', tooltip: 'Sila masukkan nama jawatan penuh mengikut waran'),
+                                    ->helperText('Nama penuh jawatan mengikut waran.')
+                                    ->columnSpanFull()
+                                    ->readonly(fn (): bool => static::isMaklumatWaranLocked())
+                                    ->extraAttributes(fn (): array => static::lockedPlainAttributes()),
 
                                 Select::make('jawatan_ids')
                                     ->label('Jawatan')
@@ -304,10 +344,9 @@ class WaranJawatansRelationManager extends RelationManager
                                     ->searchable()
                                     ->preload()
                                     ->live()
-                                    ->disabled(
-                                        fn () => ! auth()->user()?->isSuperadmin()
-                                            && ! auth()->user()?->isAdmin()
-                                    ),
+                                    ->disabled(fn (): bool => static::isMaklumatWaranLocked())
+                                    ->dehydrated()
+                                    ->extraAttributes(fn (): array => static::lockedPlainAttributes()),
                                 Select::make('gred_ids')
                                     ->label('Gred')
                                     ->multiple()
@@ -326,7 +365,9 @@ class WaranJawatansRelationManager extends RelationManager
                                             ->pluck('greds.kod_gred', 'greds.id')
                                             ->toArray();
                                     })
-                                    ->disabled(fn (Get $get) => blank($get('jawatan_ids')))
+                                    ->disabled(fn (Get $get): bool => blank($get('jawatan_ids')) || static::isMaklumatWaranLocked())
+                                    ->dehydrated()
+                                    ->extraAttributes(fn (): array => static::lockedPlainAttributes())
                                     ->searchable()
                                     ->preload()
                                     ->multiple()
@@ -348,11 +389,10 @@ class WaranJawatansRelationManager extends RelationManager
                                         : null)
                                     ->disabled(
                                         fn (Get $get): bool => blank($get('aktiviti_id'))
-                                            || (
-                                                ! auth()->user()?->isSuperadmin()
-                                                && ! auth()->user()?->isAdmin()
-                                            )
+                                            || static::isMaklumatWaranLocked()
                                     )
+                                    ->dehydrated()
+                                    ->extraAttributes(fn (): array => static::lockedPlainAttributes())
                                     ->afterStateUpdated(function (Set $set): void {
                                         $set('bahagian_id', null);
                                         $set('unit_id', null);
@@ -390,10 +430,8 @@ class WaranJawatansRelationManager extends RelationManager
                                         ) ? $state : null;
                                     })
                                     ->columnSpanFull()
-                                    ->disabled(
-                                        fn () => ! auth()->user()?->isSuperadmin()
-                                            && ! auth()->user()?->isAdmin()
-                                    )
+                                    ->disabled(fn (): bool => static::isMaklumatWaranLocked())
+                                    ->extraAttributes(fn (): array => static::lockedPlainAttributes())
                                     ->afterStateUpdated(function (Set $set): void {
                                         $set('unit_id', null);
                                         $set('subunit_id', null);
@@ -434,10 +472,9 @@ class WaranJawatansRelationManager extends RelationManager
                                     ->live()
                                     ->nullable()
                                     ->columnSpanFull()
-                                    ->disabled(
-                                        fn () => ! auth()->user()?->isSuperadmin()
-                                            && ! auth()->user()?->isAdmin()
-                                    )
+                                    ->disabled(fn (): bool => static::isMaklumatWaranLocked())
+                                    ->dehydrated()
+                                    ->extraAttributes(fn (): array => static::lockedPlainAttributes())
                                     ->afterStateUpdated(fn (Set $set) => $set('subunit_id', null)),
 
                                 Select::make('subunit_id')
@@ -469,18 +506,18 @@ class WaranJawatansRelationManager extends RelationManager
                                             return true;
                                         }
 
-                                        return ! auth()->user()?->isSuperadmin()
-                                            && ! auth()->user()?->isAdmin();
-                                    }),
+                                        return static::isMaklumatWaranLocked();
+                                    })
+                                    ->dehydrated()
+                                    ->extraAttributes(fn (): array => static::lockedPlainAttributes()),
 
                                 Select::make('status')
                                     ->required()
                                     ->label('Status')
                                     ->default('active')
-                                    // ->disabled(
-                                    //     fn () => ! auth()->user()?->isSuperadmin()
-                                    //     && ! auth()->user()?->isAdmin()
-                                    // )
+                                    ->disabled(fn (): bool => static::isMaklumatWaranLocked())
+                                    ->dehydrated()
+                                    ->extraAttributes(fn (): array => static::lockedPlainAttributes())
                                     ->options([
                                         'active' => 'Aktif',
                                         'pindaan nama' => 'Pindaan Nama',
@@ -494,71 +531,21 @@ class WaranJawatansRelationManager extends RelationManager
 
                         Tab::make('Nama Penyandang')
                             ->schema([
-                                // Select::make('pegawai_id')
-                                //     ->label('Pegawai')
-                                //     ->required(fn(Get $get) => $get('is_kup'))
-                                //     ->options(function (Get $get, ?WaranJawatan $record) {
-
-                                //         $jawatanIds = $get('jawatan_ids');
-                                //         $gredIds = $get('gred_ids');
-
-                                //         if (blank($jawatanIds) || blank($gredIds)) {
-                                //             return [];
-                                //         }
-
-                                //         $jawatanGredIds = Jawatan_Gred::query()
-                                //             ->whereIn('jawatan_id', $jawatanIds)
-                                //             ->whereIn('gred_id', $gredIds)
-                                //             ->pluck('id');
-
-                                //         return Pegawai::query()
-                                //             ->whereIn('jawatan_gred_id', $jawatanGredIds)
-                                //             ->where(function ($query) {
-                                //                 $query->where('is_kontrak', false);
-
-                                //             })
-                                //             ->where(function ($query) use ($record) {
-
-                                //                 $query->whereNotIn('id', function ($q) use ($record) {
-
-                                //                     $q->select('pegawai_id')
-                                //                         ->from('waran_jawatans')
-                                //                         ->whereNotNull('pegawai_id')
-                                //                         ->where('status', 'active') // ✅ only active assignments
-                                //                         ->whereNull('deleted_at');  // ✅ ignore soft deleted
-
-                                //                     // exclude current record if editing
-                                //                     if ($record) {
-                                //                         $q->where('id', '!=', $record->id);
-                                //                     }
-                                //                 });
-
-                                //                 // keep currently selected pegawai visible in dropdown
-                                //                 if ($record?->pegawai_id) {
-                                //                     $query->orWhere('id', $record->pegawai_id);
-                                //                 }
-
-                                //             })
-
-                                //             ->orderBy('nama')
-                                //             ->pluck('nama', 'id')
-                                //             ->toArray();
-
-                                //     })
-                                //     ->searchable()
-                                //     ->live()
-                                //     ->preload()
-                                //     ->columnSpanFull()
-
-                                //     ->disabled(function (Get $get, ?WaranJawatan $record) {
-                                //         // Only applies when editing
-                                //         if (!$record) {
-                                //             return false;
-                                //         }
-
-                                //         // Role 3 cannot edit if KUP is checked
-                                //         return auth()->user()?->role == 3 && $get('is_kup');
-                                //     }),
+                                Placeholder::make('pegawai_locked_notice')
+                                    ->hiddenLabel()
+                                    ->content(new HtmlString(
+                                        '<div class="flex gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200">'
+                                        .'<svg class="mt-0.5 size-5 shrink-0 text-amber-600 dark:text-amber-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">'
+                                        .'<path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z" />'
+                                        .'</svg>'
+                                        .'<div>'
+                                        .'<p class="font-medium">Pegawai tidak boleh dikemaskini di sini</p>'
+                                        .'<p class="mt-1 text-amber-800/90 dark:text-amber-200/90">Sebarang perubahan nama penyandang perlu dibuat melalui fungsi <strong>Buang Pegawai</strong>.</p>'
+                                        .'</div>'
+                                        .'</div>'
+                                    ))
+                                    ->visible(fn ($record): bool => filled($record?->pegawai_id))
+                                    ->columnSpanFull(),
 
                                 Select::make('pegawai_id')
                                     ->live()
@@ -570,34 +557,30 @@ class WaranJawatansRelationManager extends RelationManager
                                         $record?->pegawai_id,
                                         (bool) $get('is_kup'),
                                     ))
-                                    ->disabled(function ($record, Get $get) {
-
+                                    ->disabled(function ($record, Get $get): bool {
                                         $user = auth()->user();
 
                                         // Admin & Superadmin can always edit
-                                        if (in_array($user->role, [1, 2])) {
+                                        if (in_array($user?->role, [1, 2], true)) {
                                             return false;
                                         }
 
-                                        // Role 3 cannot edit when is_kup is true
-                                        if ($user->role == 3 && ($record?->is_kup || $get('is_kup'))) {
+                                        // Once assigned, pegawai can only be changed via Buang Pegawai.
+                                        if (filled($record?->pegawai_id)) {
                                             return true;
                                         }
 
-                                        if (! $record?->pegawai_id) {
-                                            return false;
-                                        }
-
-                                        $pegawai = Pegawai::withoutGlobalScopes()
-                                            ->find($record->pegawai_id);
-
-                                        return $pegawai?->ptj_id != $user->ptj_id;
+                                        // Role 3 cannot edit when is_kup is true
+                                        return (int) $user?->role === 3
+                                            && ($record?->is_kup || $get('is_kup'));
                                     })
-                                    ->dehydrated(fn ($record, Get $get): bool => ! (
-                                        auth()->user()?->role == 3
+                                    ->dehydrated(fn ($record, Get $get): bool => filled($record?->pegawai_id) || ! (
+                                        (int) auth()->user()?->role === 3
                                         && ($record?->is_kup || $get('is_kup'))
                                     ))
-
+                                    ->extraAttributes(fn ($record): array => filled($record?->pegawai_id)
+                                        ? ['class' => 'fi-locked-plain']
+                                        : [])
                                     ->afterStateUpdated(function ($state, Get $get, Set $set) {
 
                                         if (blank($state) || blank($get('gred_ids'))) {
@@ -632,8 +615,9 @@ class WaranJawatansRelationManager extends RelationManager
                                 Checkbox::make('is_kup')
                                     ->label('Khas Untuk Penyandang (KUP)')
                                     ->live()
-                                    ->disabled(fn () => auth()->user()?->role == 3)
-                                    ->dehydrated(fn () => auth()->user()?->role != 3),
+                                    ->disabled(fn (): bool => static::isMaklumatWaranLocked())
+                                    ->dehydrated(fn (): bool => ! static::isMaklumatWaranLocked())
+                                    ->extraAttributes(fn (): array => static::lockedPlainAttributes()),
 
                                 Textarea::make('catatan_jawatan')
                                     ->label('Catatan')
@@ -667,10 +651,9 @@ class WaranJawatansRelationManager extends RelationManager
                                     ->afterStateUpdated(fn (Set $set): mixed => $set('tradeOffJawatans', []))
                                     ->helperText('Pilih waran sumber trade off.')
                                     ->columnSpanFull()
-                                    ->disabled(
-                                        fn () => ! auth()->user()?->isSuperadmin()
-                                            && ! auth()->user()?->isAdmin()
-                                    ),
+                                    ->disabled(fn (): bool => static::isMaklumatWaranLocked())
+                                    ->dehydrated()
+                                    ->extraAttributes(fn (): array => static::lockedPlainAttributes()),
 
                                 Text::make('Pilih No Waran untuk paparkan penempatan.')
                                     ->color('gray')
@@ -738,10 +721,9 @@ class WaranJawatansRelationManager extends RelationManager
                                             : null;
                                     })
                                     ->columnSpanFull()
-                                    ->disabled(
-                                        fn () => ! auth()->user()?->isSuperadmin()
-                                            && ! auth()->user()?->isAdmin()
-                                    ),
+                                    ->disabled(fn (): bool => static::isMaklumatWaranLocked())
+                                    ->dehydrated()
+                                    ->extraAttributes(fn (): array => static::lockedPlainAttributes()),
                             ]),
                     ])
                     ->columns(2)
@@ -1146,17 +1128,19 @@ class WaranJawatansRelationManager extends RelationManager
             ])
 
             ->recordActions([
-                EditAction::make()
-                    ->label('Kemaskini')
-                    ->modalHeading(fn (WaranJawatan $record): string => 'Kemaskini Butiran '.($record->butiran ?? ''))
-                    ->visible(fn (WaranJawatan $record): bool => $this->isPenempatanPanel()
-                        && $record->status !== 'removed'
-                        && ! $record->trashed()
-                        && ! (auth()->user()?->role == 3 && $record->is_kup))
-                    ->mutateRecordDataUsing(fn (array $data): array => $this->normalizePlacementFormData($data))
-                    ->after(function (WaranJawatan $record): void {
-                        $this->syncTradeOffsAfterSave($record);
-                    }),
+                $this->configureEditSaveConfirmation(
+                    EditAction::make()
+                        ->label('Kemaskini')
+                        ->modalHeading(fn (WaranJawatan $record): string => 'Kemaskini Butiran '.($record->butiran ?? ''))
+                        ->visible(fn (WaranJawatan $record): bool => $this->isPenempatanPanel()
+                            && $record->status !== 'removed'
+                            && ! $record->trashed()
+                            && ! (auth()->user()?->role == 3 && $record->is_kup))
+                        ->mutateRecordDataUsing(fn (array $data): array => $this->normalizePlacementFormData($data))
+                        ->after(function (WaranJawatan $record): void {
+                            $this->syncTradeOffsAfterSave($record);
+                        })
+                ),
                 DissociateAction::make()
                     ->visible(fn (WaranJawatan $record): bool => $this->isPenempatanPanel()
                         && $record->status !== 'removed'
@@ -1207,27 +1191,19 @@ class WaranJawatansRelationManager extends RelationManager
                         ->schema(fn (Schema $schema): Schema => WaranJawatanInfolist::configure($schema, jawatanTabFirst: true))
                         ->extraModalFooterActions([
 
-                            EditAction::make()
-                                ->label('Kemaskini')
-                                ->modalHeading(fn (WaranJawatan $record): string => 'Kemaskini Butiran '.($record->butiran ?? ''))
-                                ->visible(fn (WaranJawatan $record): bool => $this->isPenempatanPanel()
-                                    && $record->status !== 'removed'
-                                    && ! $record->trashed()
-                                    && ! (auth()->user()?->role == 3 && $record->is_kup))
-                                ->mutateRecordDataUsing(fn (array $data): array => $this->normalizePlacementFormData($data))
-                                ->modalCancelActionLabel('Batal')
-                                ->after(function (WaranJawatan $record): void {
-                                    $this->syncTradeOffsAfterSave($record);
-                                })
-                                ->modalSubmitAction(
-                                    fn ($action) => $action
-                                        ->label('Simpan')
-                                        ->color('primary')
-                                        ->requiresConfirmation()
-                                        ->modalHeading('Pengesahan')
-                                        ->modalDescription('Adakah anda pasti mahu simpan perubahan ini?')
-                                        ->action(fn () => $this->save()),
-                                ),
+                            $this->configureEditSaveConfirmation(
+                                EditAction::make()
+                                    ->label('Kemaskini')
+                                    ->modalHeading(fn (WaranJawatan $record): string => 'Kemaskini Butiran '.($record->butiran ?? ''))
+                                    ->visible(fn (WaranJawatan $record): bool => $this->isPenempatanPanel()
+                                        && $record->status !== 'removed'
+                                        && ! $record->trashed()
+                                        && ! (auth()->user()?->role == 3 && $record->is_kup))
+                                    ->mutateRecordDataUsing(fn (array $data): array => $this->normalizePlacementFormData($data))
+                                    ->after(function (WaranJawatan $record): void {
+                                        $this->syncTradeOffsAfterSave($record);
+                                    })
+                            ),
 
                             Action::make('duplicate')
                                 ->label('Salin')
@@ -1338,23 +1314,15 @@ class WaranJawatansRelationManager extends RelationManager
                                 ->successRedirectUrl(null),
                         ]),
 
-                    EditAction::make()
-                        ->label('Kemaskini')
-                        ->visible(fn (WaranJawatan $record): bool => $this->isPenempatanPanel()
-                            && $record->status !== 'removed'
-                            && ! $record->trashed()
-                            && ! (auth()->user()?->role == 3 && $record->is_kup))
-                        ->modalHeading(fn (WaranJawatan $record): string => 'Kemaskini Butiran '.($record->butiran ?? ''))
-                        ->modalCancelActionLabel('Batal')
-                        ->modalSubmitAction(
-                            fn ($action) => $action
-                                ->label('Simpan')
-                                ->color('primary')
-                                ->requiresConfirmation()
-                                ->modalHeading('Pengesahan')
-                                ->modalDescription('Adakah anda pasti mahu simpan perubahan ini?')
-                                ->action(fn () => $this->save()),
-                        ),
+                    $this->configureEditSaveConfirmation(
+                        EditAction::make()
+                            ->label('Kemaskini')
+                            ->visible(fn (WaranJawatan $record): bool => $this->isPenempatanPanel()
+                                && $record->status !== 'removed'
+                                && ! $record->trashed()
+                                && ! (auth()->user()?->role == 3 && $record->is_kup))
+                            ->modalHeading(fn (WaranJawatan $record): string => 'Kemaskini Butiran '.($record->butiran ?? ''))
+                    ),
                     Action::make('delete')
                         ->label('Padam')
                         ->icon('heroicon-o-trash')
