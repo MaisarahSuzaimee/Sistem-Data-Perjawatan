@@ -5,7 +5,6 @@ namespace App\Filament\Resources\Pencens\Schemas;
 use App\Models\JenisPencen;
 use App\Models\Pegawai;
 use App\Models\Pencen;
-use Blade;
 use Carbon\Carbon;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Hidden;
@@ -13,11 +12,11 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
-use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Wizard;
 use Filament\Schemas\Components\Wizard\Step;
 use Filament\Schemas\Schema;
 use Filament\Support\Exceptions\Halt;
+use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\HtmlString;
 
 class PencenForm
@@ -33,7 +32,20 @@ class PencenForm
             $query->where('ptj_id', $user->ptj_id);
         }
 
-        return $query->pluck('nama', 'id')->toArray();
+        return $query
+            ->get(['id', 'nama', 'nokp'])
+            ->mapWithKeys(fn (Pegawai $pegawai): array => [
+                $pegawai->id => "{$pegawai->nama} ({$pegawai->nokp})",
+            ])
+            ->all();
+    }
+
+    /**
+     * @return array{class: string}
+     */
+    protected static function lockedPlainAttributes(): array
+    {
+        return ['class' => 'fi-locked-plain'];
     }
 
     public static function configure(Schema $schema): Schema
@@ -51,17 +63,17 @@ class PencenForm
                                     ->danger()
                                     ->send();
 
-                                throw new Halt();
+                                throw new Halt;
                             }
                         })
                         ->schema([
                             Select::make('nama_pegawai')
-                                ->visible(fn(string $operation) => $operation === 'create')
+                                ->visible(fn (string $operation) => $operation === 'create')
 
                                 ->label('Nama Pegawai')
                                 ->required()
                                 ->validationMessages([
-                                    'required' => 'Sila pilih Nama Pegawai terlebih dahulu .'
+                                    'required' => 'Sila pilih Nama Pegawai terlebih dahulu .',
                                 ])
                                 ->options(fn (): array => static::pegawaiOptionsForCurrentUser())
                                 ->searchable()
@@ -77,7 +89,7 @@ class PencenForm
                                         'jawatan_gred.jawatan',
                                         'jawatan_gred.gred',
                                         'ptj',
-                                        'opsyenPencen'
+                                        'opsyenPencen',
                                         // 'bahagian',
                                         // 'unit',
                                         // 'subunit',
@@ -112,9 +124,9 @@ class PencenForm
 
                                     $set(
                                         'tempoh_perkhidmatan',
-                                        $diff->y . ' tahun, ' .
-                                        $diff->m . ' bulan, ' .
-                                        $diff->d . ' hari'
+                                        $diff->y.' tahun, '.
+                                        $diff->m.' bulan, '.
+                                        $diff->d.' hari'
                                     );
                                     $kontrak = $pegawai?->pegawaiKontrak;
 
@@ -160,34 +172,31 @@ class PencenForm
 
                             TextInput::make('nama_pegawai1')
                                 ->label('Nama Pegawai')
-                                ->disabled()
+                                ->readonly()
                                 ->dehydrated()
-                                ->visible(fn(string $operation) => $operation === 'edit')
+                                ->visible(fn (string $operation) => $operation === 'edit')
                                 ->formatStateUsing(
-                                    fn($get) =>
-                                    Pencen::find($get('id'))?->nama
+                                    fn ($get) => Pencen::find($get('id'))?->nama
                                 )
-                                ->extraInputAttributes([
-                                    'class' => 'bg-white !bg-white text-black !text-black opacity-100 !opacity-100',
-                                    'style' => 'color: black; -webkit-text-fill-color: black;',
-                                ]),
+                                ->extraAttributes(fn (): array => static::lockedPlainAttributes()),
 
                             Hidden::make('jenis_lantikan')
                                 ->dehydrated(),
 
                             TextInput::make('nokp')
                                 ->label('No KP')
-                                ->disabled()
-                                ->dehydrated(),
+                                ->readonly()
+                                ->dehydrated()
+                                ->extraAttributes(fn (): array => static::lockedPlainAttributes()),
 
                             TextInput::make('ptj')
                                 ->label('PTJ')
-                                ->disabled()
+                                ->readonly()
                                 ->dehydrated()
                                 ->columnSpanFull()
+                                ->extraAttributes(fn (): array => static::lockedPlainAttributes())
                                 ->formatStateUsing(
-                                    fn($get) =>
-                                    Pencen::with('ptj')
+                                    fn ($get) => Pencen::with('ptj')
                                         ->find($get('id'))
                                         ?->ptj?->nama_ptj
                                 ),
@@ -197,23 +206,22 @@ class PencenForm
 
                             TextInput::make('jawatan')
                                 ->label('Jawatan')
-                                ->disabled()
+                                ->readonly()
                                 ->dehydrated()
-                                // ->columnSpanFull()
+                                ->extraAttributes(fn (): array => static::lockedPlainAttributes())
                                 ->formatStateUsing(
-                                    fn($get) =>
-                                    Pencen::with('jawatan_gred.jawatan')
+                                    fn ($get) => Pencen::with('jawatan_gred.jawatan')
                                         ->find($get('id'))
                                         ?->jawatan_gred?->jawatan?->desc_jawatan
                                 ),
 
                             TextInput::make('gred')
                                 ->label('Gred')
-                                ->disabled()
+                                ->readonly()
                                 ->dehydrated()
+                                ->extraAttributes(fn (): array => static::lockedPlainAttributes())
                                 ->formatStateUsing(
-                                    fn($get) =>
-                                    Pencen::with('jawatan_gred.jawatan')
+                                    fn ($get) => Pencen::with('jawatan_gred.jawatan')
                                         ->find($get('id'))
                                         ?->jawatan_gred?->gred?->kod_gred
                                 ),
@@ -226,18 +234,19 @@ class PencenForm
 
                         ->schema([
 
-
                             DatePicker::make('tarikh_lantikan')
                                 ->label('Tarikh Lantikan')
                                 ->native(false)
                                 ->displayFormat('d F Y')
-                                ->readonly(),
+                                ->readonly()
+                                ->extraAttributes(fn (): array => static::lockedPlainAttributes()),
 
                             DatePicker::make('tarikh_sah_jawatan')
                                 ->label('Tarikh Sah Jawatan')
                                 ->native(false)
                                 ->displayFormat('d F Y')
-                                ->readonly(),
+                                ->readonly()
+                                ->extraAttributes(fn (): array => static::lockedPlainAttributes()),
 
                             // TextInput::make('opsyen')
                             //     ->label('Opsyen (Umur Bersara)')
@@ -264,19 +273,14 @@ class PencenForm
 
                             TextInput::make('opsyen')
                                 ->label('Opsyen (Umur Bersara)')
-                                ->disabled()
+                                ->readonly()
                                 ->dehydrated()
                                 ->visible(
-                                    fn(callable $get) =>
-                                    optional(JenisPencen::find($get('jenis_pencen_id')))->kategori === 'Paksa'
+                                    fn (callable $get) => optional(JenisPencen::find($get('jenis_pencen_id')))->kategori === 'Paksa'
                                 )
-                                ->extraInputAttributes([
-                                    'class' => 'bg-white !bg-white text-black !text-black opacity-100 !opacity-100',
-                                    'style' => 'color: black; -webkit-text-fill-color: black;',
-                                ])
+                                ->extraAttributes(fn (): array => static::lockedPlainAttributes())
                                 ->formatStateUsing(
-                                    fn($get) =>
-                                    Pencen::with('opsyenPencen')
+                                    fn ($get) => Pencen::with('opsyenPencen')
                                         ->find($get('id'))
                                         ?->opsyenPencen?->opsyen
                                 ),
@@ -289,8 +293,7 @@ class PencenForm
                                 ->native(false)
                                 ->displayFormat('d F Y')
                                 ->visible(
-                                    fn(callable $get) =>
-                                    optional(JenisPencen::find($get('jenis_pencen_id')))->kategori === 'Paksa'
+                                    fn (callable $get) => optional(JenisPencen::find($get('jenis_pencen_id')))->kategori === 'Paksa'
                                 )
                                 ->afterStateUpdated(function ($state, callable $get, callable $set) {
 
@@ -301,9 +304,9 @@ class PencenForm
 
                                     $set(
                                         'tempoh_perkhidmatan',
-                                        $diff->y . ' tahun, ' .
-                                        $diff->m . ' bulan, ' .
-                                        $diff->d . ' hari'
+                                        $diff->y.' tahun, '.
+                                        $diff->m.' bulan, '.
+                                        $diff->d.' hari'
                                     );
                                 }),
 
@@ -316,24 +319,19 @@ class PencenForm
 
                             TextInput::make('tempoh_perkhidmatan')
                                 ->label('Tempoh Perkhidmatan')
-                                ->disabled()
+                                ->readonly()
                                 ->dehydrated()
                                 ->visible(
-                                    fn(callable $get) =>
-                                    optional(JenisPencen::find($get('jenis_pencen_id')))->kategori === 'Paksa'
+                                    fn (callable $get) => optional(JenisPencen::find($get('jenis_pencen_id')))->kategori === 'Paksa'
                                 )
-                                ->extraInputAttributes([
-                                    'class' => 'bg-white !bg-white text-black !text-black opacity-100 !opacity-100',
-                                    'style' => 'color: black; -webkit-text-fill-color: black;',
-                                ]),
+                                ->extraAttributes(fn (): array => static::lockedPlainAttributes()),
 
                             DatePicker::make('tarikh_kuatkuasa')
                                 ->label('Tarikh Kuatkuasa')
                                 ->native(false)
                                 ->displayFormat('d F Y')
                                 ->visible(
-                                    fn(callable $get) =>
-                                    optional(JenisPencen::find($get('jenis_pencen_id')))->kategori === 'Pilihan'
+                                    fn (callable $get) => optional(JenisPencen::find($get('jenis_pencen_id')))->kategori === 'Pilihan'
                                 )
                                 ->reactive()
                                 ->afterStateUpdated(function ($state, callable $get, callable $set) {
@@ -344,41 +342,37 @@ class PencenForm
                                     $diff = $lantikan->diff($kuatkuasa);
 
                                     $set('tempoh_perkhidmatan', null); // reset dulu (optional)
-                                    $set('tempoh_perkhidmatan', $diff->y . ' tahun, ' . $diff->m . ' bulan, ' . $diff->d . ' hari');
+                                    $set('tempoh_perkhidmatan', $diff->y.' tahun, '.$diff->m.' bulan, '.$diff->d.' hari');
 
                                     $set(
                                         'tempoh_perkhidmatan2',
-                                        $diff->y . ' tahun, ' .
-                                        $diff->m . ' bulan, ' .
-                                        $diff->d . ' hari'
+                                        $diff->y.' tahun, '.
+                                        $diff->m.' bulan, '.
+                                        $diff->d.' hari'
                                     );
                                 }),
 
                             TextInput::make('tempoh_perkhidmatan')
                                 ->label('Tempoh Perkhidmatan')
-                                ->disabled()
+                                ->readonly()
                                 ->dehydrated()
                                 ->visible(
-                                    fn(callable $get) =>
-                                    $get('tarikh_kuatkuasa') !== null
+                                    fn (callable $get) => $get('tarikh_kuatkuasa') !== null
                                     && optional(JenisPencen::find($get('jenis_pencen_id')))->kategori === 'Pilihan'
                                 )
-                                ->extraInputAttributes([
-                                    'class' => 'bg-white !bg-white text-black !text-black opacity-100 !opacity-100',
-                                    'style' => 'color: black; -webkit-text-fill-color: black;',
-                                ]),
+                                ->extraAttributes(fn (): array => static::lockedPlainAttributes()),
 
                             Textarea::make('catatan')
                                 ->label('Catatan')
-                                ->columnSpanFull()
+                                ->columnSpanFull(),
 
-                        ])
+                        ]),
                 ])
                     ->columns(2)
                     ->columnSpanFull()
-                    ->nextAction(fn($action) => $action->label('Seterusnya'))
-                    ->previousAction(fn($action) => $action->label('Kembali'))
-                    ->submitAction(new HtmlString(\Illuminate\Support\Facades\Blade::render(<<<'BLADE'
+                    ->nextAction(fn ($action) => $action->label('Seterusnya'))
+                    ->previousAction(fn ($action) => $action->label('Kembali'))
+                    ->submitAction(new HtmlString(Blade::render(<<<'BLADE'
                         <div class="flex gap-2 justify-end">
                             <x-filament::button
                                 type="submit"
@@ -387,7 +381,7 @@ class PencenForm
                                 Simpan
                             </x-filament::button>
                         </div>
-                    BLADE)))
+                    BLADE))),
             ]);
     }
 }

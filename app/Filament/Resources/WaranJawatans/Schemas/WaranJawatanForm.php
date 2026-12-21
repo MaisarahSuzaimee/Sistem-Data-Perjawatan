@@ -77,22 +77,7 @@ class WaranJawatanForm
                                         $record?->pegawai_id,
                                         (bool) $get('is_kup'),
                                     ))
-                                    ->disabled(function ($record, Get $get): bool {
-                                        // Once assigned, pegawai can only be changed via Buang Pegawai.
-                                        if (filled($record?->pegawai_id)) {
-                                            return true;
-                                        }
-
-                                        $user = auth()->user();
-
-                                        // Role 3 cannot edit when is_kup is true
-                                        return (int) $user?->role === 3
-                                            && ($record?->is_kup || $get('is_kup'));
-                                    })
-                                    ->dehydrated(fn ($record, Get $get): bool => filled($record?->pegawai_id) || ! (
-                                        (int) auth()->user()?->role === 3
-                                        && ($record?->is_kup || $get('is_kup'))
-                                    ))
+                                    ->disabled(fn ($record): bool => filled($record?->pegawai_id))
 
                                     ->afterStateUpdated(function ($state, Get $get, Set $set) {
 
@@ -128,8 +113,6 @@ class WaranJawatanForm
                                 Checkbox::make('is_kup')
                                     ->label('Khas Untuk Penyandang (KUP)')
                                     ->live()
-                                    ->disabled(fn () => auth()->user()?->role == 3)
-                                    ->dehydrated(fn () => auth()->user()?->role != 3)
                                     ->columnSpanFull(),
 
                                 Hidden::make('tbk'),

@@ -6,7 +6,10 @@ use App\Filament\Pages\Auth\EditProfile;
 use App\Filament\Pages\Auth\Login;
 use App\Filament\Pages\Auth\RequestPasswordReset;
 use App\Filament\Resources\WaranJawatans\Widgets\NamaPenyandang;
+use App\Filament\Support\BlockedForeignKeyDelete;
 use Filament\Actions\Action;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\ForceDeleteAction;
 use Filament\Facades\Filament;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
@@ -22,6 +25,8 @@ use Filament\Widgets\FilamentInfoWidget;
 use Filament\Widgets\StatsOverviewWidget;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
@@ -33,6 +38,26 @@ class AppPanelProvider extends PanelProvider
     {
         Table::configureUsing(function (Table $table): void {
             $table->stackedOnMobile();
+        });
+
+        DeleteAction::configureUsing(function (DeleteAction $action): void {
+            $action->using(function (Model $record): mixed {
+                try {
+                    return $record->delete();
+                } catch (QueryException $exception) {
+                    BlockedForeignKeyDelete::halt($exception);
+                }
+            });
+        });
+
+        ForceDeleteAction::configureUsing(function (ForceDeleteAction $action): void {
+            $action->using(function (Model $record): mixed {
+                try {
+                    return $record->forceDelete();
+                } catch (QueryException $exception) {
+                    BlockedForeignKeyDelete::halt($exception);
+                }
+            });
         });
     }
 

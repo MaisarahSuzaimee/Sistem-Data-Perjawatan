@@ -78,9 +78,9 @@ class UnitsTable
                     ->getStateUsing(fn ($record): array => static::unitsForGroup($record))
                     ->wrap()
                     ->listWithLineBreaks()
-                    ->limitList(3)
+                    ->limitList(fn (): ?int => auth()->user()?->isUser() ? null : 3)
                     ->searchable(query: function (Builder $query, string $search): Builder {
-                        return $query->where('nama_unit', 'like', "%{$search}%");
+                        return static::searchUnitsInGroup($query, $search);
                     })
                     ->action(
                         Action::make('lihatSemuaUnit')
@@ -100,7 +100,8 @@ class UnitsTable
                             ))
                             ->modalSubmitAction(false)
                             ->modalCancelActionLabel('Tutup')
-                            ->disabled(fn ($record): bool => count(static::unitsForGroup($record)) <= 3)
+                            ->disabled(fn ($record): bool => auth()->user()?->isUser()
+                                || count(static::unitsForGroup($record)) <= 3)
                     ),
             ])
             ->paginationPageOptions([5, 10, 25, 50])
@@ -219,6 +220,26 @@ class UnitsTable
                         }),
                 ]),
             ]);
+    }
+
+    protected static function searchUnitsInGroup(Builder $query, string $search): Builder
+    {
+        return $query->whereExists(function ($matched) use ($search): void {
+            $matched->from('units as matched_units')
+                ->selectRaw('1')
+                ->whereNull('matched_units.deleted_at')
+                ->where('matched_units.nama_unit', 'like', '%'.$search.'%')
+                ->where(function ($group): void {
+                    $group->where(function ($bahagian): void {
+                        $bahagian->whereNotNull('units.bahagian_id')
+                            ->whereColumn('matched_units.bahagian_id', 'units.bahagian_id');
+                    })->orWhere(function ($ptj): void {
+                        $ptj->whereNull('units.bahagian_id')
+                            ->whereNull('matched_units.bahagian_id')
+                            ->whereColumn('matched_units.ptj_id', 'units.ptj_id');
+                    });
+                });
+        });
     }
 
     /**

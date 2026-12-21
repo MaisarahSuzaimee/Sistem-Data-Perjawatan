@@ -67,5 +67,6 @@ it('shows only pegawai from the same ptj for role 3 users creating a pencen', fu
     $options = PencenForm::pegawaiOptionsForCurrentUser();
 
     expect($options)->toHaveKey($samePtj->id)
+        ->and($options[$samePtj->id])->toBe('Pegawai Sama PTJ (760101010101)')
         ->and($options)->not->toHaveKey($otherPtj->id);
 });
