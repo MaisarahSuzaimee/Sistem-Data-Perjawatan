@@ -155,3 +155,44 @@ test('nama penyandang with is_kup lists all unassigned pegawai regardless of jaw
         ->and($options)->not->toHaveKey($assignedId)
         ->and($options)->not->toHaveKey($kontrakId);
 });
+
+test('nama penyandang with is_kup for role user lists only unassigned pegawai from their ptj', function () {
+    Schema::dropIfExists('users');
+    Schema::create('users', function (Blueprint $table) {
+        $table->id();
+        $table->string('name');
+        $table->unsignedBigInteger('ptj_id')->nullable();
+        $table->string('email')->unique();
+        $table->string('password');
+        $table->tinyInteger('role')->default(3);
+        $table->timestamps();
+    });
+
+    $samePtjId = Schema::getConnection()->table('pegawais')->insertGetId([
+        'nama' => 'Sama PTJ',
+        'nokp' => '800101010011',
+        'ptj_id' => 10,
+        'is_kontrak' => false,
+    ]);
+    $otherPtjId = Schema::getConnection()->table('pegawais')->insertGetId([
+        'nama' => 'Lain PTJ',
+        'nokp' => '800101010012',
+        'ptj_id' => 20,
+        'is_kontrak' => false,
+    ]);
+
+    $userId = Schema::getConnection()->table('users')->insertGetId([
+        'name' => 'Role User',
+        'ptj_id' => 10,
+        'email' => 'role-user@test.com',
+        'password' => 'password',
+        'role' => 3,
+    ]);
+
+    auth()->loginUsingId($userId);
+
+    $options = Pegawai::penyandangOptions([], [], isKup: true);
+
+    expect($options)->toHaveKey($samePtjId)
+        ->and($options)->not->toHaveKey($otherPtjId);
+});

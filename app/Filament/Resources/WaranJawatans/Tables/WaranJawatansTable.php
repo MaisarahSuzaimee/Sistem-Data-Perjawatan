@@ -238,6 +238,14 @@ class WaranJawatansTable
                         ->listed()
                         ->whereNotNull('butiran')
                         ->where('butiran', '!=', '')
+                        ->when(
+                            auth()->user()?->isUser() && filled(auth()->user()?->ptj_id),
+                            fn (Builder $query): Builder => $query->where(function (Builder $scoped): void {
+                                $ptjId = auth()->user()->ptj_id;
+                                $scoped->where('ptj_id', $ptjId)
+                                    ->orWhereHas('pegawai', fn (Builder $pegawai): Builder => $pegawai->where('ptj_id', $ptjId));
+                            }),
+                        )
                         ->orderBy('butiran')
                         ->distinct()
                         ->pluck('butiran', 'butiran')
@@ -247,7 +255,25 @@ class WaranJawatansTable
 
                 SelectFilter::make('aktiviti')
                     ->label('Aktiviti')
-                    ->relationship('aktiviti', 'nama_aktiviti')
+                    ->relationship(
+                        'aktiviti',
+                        'nama_aktiviti',
+                        modifyQueryUsing: function (Builder $query): Builder {
+                            $user = auth()->user();
+
+                            if ($user?->isUser() && filled($user->ptj_id)) {
+                                $query->whereIn(
+                                    $query->getModel()->getQualifiedKeyName(),
+                                    WaranJawatan::query()
+                                        ->listed()
+                                        ->whereNotNull('aktiviti_id')
+                                        ->select('aktiviti_id'),
+                                );
+                            }
+
+                            return $query;
+                        },
+                    )
                     ->getOptionLabelFromRecordUsing(
                         fn ($record) => $record->no_aktivit.' - '.$record->nama_aktiviti
                     )
@@ -256,7 +282,19 @@ class WaranJawatansTable
 
                 SelectFilter::make('ptj')
                     ->label('PTJ')
-                    ->relationship('ptj', 'nama_ptj')
+                    ->relationship(
+                        'ptj',
+                        'nama_ptj',
+                        modifyQueryUsing: function (Builder $query): Builder {
+                            $user = auth()->user();
+
+                            if ($user?->isUser() && filled($user->ptj_id)) {
+                                $query->whereKey($user->ptj_id);
+                            }
+
+                            return $query;
+                        },
+                    )
                     ->searchable()
                     ->preload(),
 

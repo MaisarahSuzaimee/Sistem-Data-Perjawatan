@@ -31,6 +31,11 @@ class CreatePencen extends CreateRecord
             ->hidden();
     }
 
+    protected function getRedirectUrl(): string
+    {
+        return PencenResource::getUrl('index');
+    }
+
     public function getBreadcrumb() : string
     {
         return ('Tambah');

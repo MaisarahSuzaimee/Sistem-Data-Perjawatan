@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Warans\RelationManagers;
 use App\Filament\Resources\WaranJawatans\Schemas\WaranJawatanInfolist;
 use App\Filament\Resources\Warans\Pages\ViewWaran;
 use App\Filament\Resources\Warans\WaranResource;
+use App\Filament\Support\BlockedForeignKeyDelete;
 use App\Filament\Support\BlockedPegawaiDelete;
 use App\Models\Aktiviti;
 use App\Models\Bahagian;
@@ -557,7 +558,7 @@ class WaranJawatansRelationManager extends RelationManager
                                         $record?->pegawai_id,
                                         (bool) $get('is_kup'),
                                     ))
-                                    ->disabled(function ($record, Get $get): bool {
+                                    ->disabled(function ($record): bool {
                                         $user = auth()->user();
 
                                         // Admin & Superadmin can always edit
@@ -566,18 +567,8 @@ class WaranJawatansRelationManager extends RelationManager
                                         }
 
                                         // Once assigned, pegawai can only be changed via Buang Pegawai.
-                                        if (filled($record?->pegawai_id)) {
-                                            return true;
-                                        }
-
-                                        // Role 3 cannot edit when is_kup is true
-                                        return (int) $user?->role === 3
-                                            && ($record?->is_kup || $get('is_kup'));
+                                        return filled($record?->pegawai_id);
                                     })
-                                    ->dehydrated(fn ($record, Get $get): bool => filled($record?->pegawai_id) || ! (
-                                        (int) auth()->user()?->role === 3
-                                        && ($record?->is_kup || $get('is_kup'))
-                                    ))
                                     ->extraAttributes(fn ($record): array => filled($record?->pegawai_id)
                                         ? ['class' => 'fi-locked-plain']
                                         : [])
@@ -614,10 +605,7 @@ class WaranJawatansRelationManager extends RelationManager
 
                                 Checkbox::make('is_kup')
                                     ->label('Khas Untuk Penyandang (KUP)')
-                                    ->live()
-                                    ->disabled(fn (): bool => static::isMaklumatWaranLocked())
-                                    ->dehydrated(fn (): bool => ! static::isMaklumatWaranLocked())
-                                    ->extraAttributes(fn (): array => static::lockedPlainAttributes()),
+                                    ->live(),
 
                                 Textarea::make('catatan_jawatan')
                                     ->label('Catatan')
@@ -1018,27 +1006,47 @@ class WaranJawatansRelationManager extends RelationManager
 
                 SelectFilter::make('aktiviti_id')
                     ->label('Aktiviti')
-                    ->options(function () {
+                    ->options(function (): array {
+                        $aktivitiIds = null;
 
-                        return Program::with('aktiviti')
+                        if ($this->isPenempatanPanel()) {
+                            $query = WaranJawatan::query()
+                                ->withoutGlobalScopes()
+                                ->where('waran_id', $this->getOwnerRecord()->getKey())
+                                ->whereNotNull('aktiviti_id');
+
+                            $user = auth()->user();
+
+                            if ((int) $user?->role === 3 && filled($user->ptj_id)) {
+                                $query->where('ptj_id', $user->ptj_id);
+                            }
+
+                            $aktivitiIds = $query->distinct()->pluck('aktiviti_id');
+                        }
+
+                        return Program::query()
+                            ->with(['aktiviti' => function ($aktiviti) use ($aktivitiIds): void {
+                                if ($aktivitiIds !== null) {
+                                    $aktiviti->whereIn('id', $aktivitiIds);
+                                }
+                            }])
                             ->orderBy('nama_program')
                             ->get()
-                            ->mapWithKeys(function ($program) {
+                            ->mapWithKeys(function ($program): array {
+                                $options = $program->aktiviti
+                                    ->mapWithKeys(fn ($aktiviti): array => [
+                                        $aktiviti->id => $aktiviti->no_aktivit.' - '.$aktiviti->nama_aktiviti,
+                                    ])
+                                    ->all();
 
-                                return [
-                                    $program->nama_program => $program->aktiviti
-                                        ->mapWithKeys(function ($aktiviti) {
-                                            return [
-                                                $aktiviti->id => $aktiviti->no_aktivit.' - '.$aktiviti->nama_aktiviti,
-                                            ];
-                                        })
-                                        ->toArray(),
-                                ];
+                                return $options === [] ? [] : [$program->nama_program => $options];
                             })
-                            ->toArray();
+                            ->all();
                     })
                     ->searchable()
-                    ->visible(fn () => $this->isDitolakPanel() && $this->viewMode === 'catalog'),
+                    ->preload()
+                    ->visible(fn () => $this->isPenempatanPanel()
+                        || ($this->isDitolakPanel() && $this->viewMode === 'catalog')),
 
                 SelectFilter::make('ptj_id')
                     ->label('PTJ')
@@ -1064,6 +1072,58 @@ class WaranJawatansRelationManager extends RelationManager
                             ->distinct()
                             ->pluck('butiran', 'butiran')
                             ->all();
+                    })
+                    ->searchable()
+                    ->preload()
+                    ->visible(fn () => $this->isPenempatanPanel()
+                        || ($this->isDitolakPanel() && $this->viewMode === 'catalog')),
+
+                SelectFilter::make('jawatan')
+                    ->label('Jawatan')
+                    ->options(function (): array {
+                        $query = WaranJawatan::query()
+                            ->withoutGlobalScopes()
+                            ->whereNotNull('jawatan_ids');
+
+                        if ($this->isPenempatanPanel()) {
+                            $query->where('waran_id', $this->getOwnerRecord()->getKey());
+                        }
+
+                        $user = auth()->user();
+
+                        if ((int) $user?->role === 3 && filled($user->ptj_id)) {
+                            $query->where('ptj_id', $user->ptj_id);
+                        }
+
+                        $jawatanIds = $query
+                            ->pluck('jawatan_ids')
+                            ->flatten()
+                            ->filter()
+                            ->map(fn ($id): int => (int) $id)
+                            ->unique()
+                            ->values();
+
+                        if ($jawatanIds->isEmpty()) {
+                            return [];
+                        }
+
+                        return Jawatan::query()
+                            ->whereIn('id', $jawatanIds)
+                            ->orderBy('desc_jawatan')
+                            ->pluck('desc_jawatan', 'id')
+                            ->all();
+                    })
+                    ->query(function (Builder $query, array $data): Builder {
+                        $jawatanId = $data['value'] ?? null;
+
+                        if (blank($jawatanId)) {
+                            return $query;
+                        }
+
+                        return $query->where(function (Builder $scoped) use ($jawatanId): void {
+                            $scoped->whereJsonContains('jawatan_ids', (int) $jawatanId)
+                                ->orWhereJsonContains('jawatan_ids', (string) $jawatanId);
+                        });
                     })
                     ->searchable()
                     ->preload()
@@ -1134,8 +1194,7 @@ class WaranJawatansRelationManager extends RelationManager
                         ->modalHeading(fn (WaranJawatan $record): string => 'Kemaskini Butiran '.($record->butiran ?? ''))
                         ->visible(fn (WaranJawatan $record): bool => $this->isPenempatanPanel()
                             && $record->status !== 'removed'
-                            && ! $record->trashed()
-                            && ! (auth()->user()?->role == 3 && $record->is_kup))
+                            && ! $record->trashed())
                         ->mutateRecordDataUsing(fn (array $data): array => $this->normalizePlacementFormData($data))
                         ->after(function (WaranJawatan $record): void {
                             $this->syncTradeOffsAfterSave($record);
@@ -1197,8 +1256,7 @@ class WaranJawatansRelationManager extends RelationManager
                                     ->modalHeading(fn (WaranJawatan $record): string => 'Kemaskini Butiran '.($record->butiran ?? ''))
                                     ->visible(fn (WaranJawatan $record): bool => $this->isPenempatanPanel()
                                         && $record->status !== 'removed'
-                                        && ! $record->trashed()
-                                        && ! (auth()->user()?->role == 3 && $record->is_kup))
+                                        && ! $record->trashed())
                                     ->mutateRecordDataUsing(fn (array $data): array => $this->normalizePlacementFormData($data))
                                     ->after(function (WaranJawatan $record): void {
                                         $this->syncTradeOffsAfterSave($record);
@@ -1269,7 +1327,9 @@ class WaranJawatansRelationManager extends RelationManager
                                         'status' => 'removed',
                                     ]);
 
-                                    $record->delete();
+                                    if (! BlockedForeignKeyDelete::delete($record)) {
+                                        return;
+                                    }
 
                                     Notification::make()
                                         ->title('Berjaya dibuang')
@@ -1319,8 +1379,7 @@ class WaranJawatansRelationManager extends RelationManager
                             ->label('Kemaskini')
                             ->visible(fn (WaranJawatan $record): bool => $this->isPenempatanPanel()
                                 && $record->status !== 'removed'
-                                && ! $record->trashed()
-                                && ! (auth()->user()?->role == 3 && $record->is_kup))
+                                && ! $record->trashed())
                             ->modalHeading(fn (WaranJawatan $record): string => 'Kemaskini Butiran '.($record->butiran ?? ''))
                     ),
                     Action::make('delete')
@@ -1346,9 +1405,15 @@ class WaranJawatansRelationManager extends RelationManager
                                 return;
                             }
 
-                            $record->forcedelete();
+                            if (! BlockedForeignKeyDelete::delete($record, force: true)) {
+                                return;
+                            }
                         })
                         ->after(function ($record) {
+                            if ($record->exists) {
+                                return;
+                            }
+
                             Log::info('Penempatan deleted', [
                                 'waran_jawatan_id' => $record->id,
                                 'user_id' => auth()->id(),
