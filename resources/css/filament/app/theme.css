@@ -1418,6 +1418,83 @@
     font-size: 13px;
 }
 
+.dashboard-jik-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+    margin-bottom: 0.75rem;
+}
+
+.dashboard-jik-label {
+    font-size: 13px;
+    font-weight: 600;
+    color: #374151;
+}
+
+.dashboard-jik-select {
+    min-width: min(100%, 18rem);
+    max-width: 100%;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    padding: 0.45rem 0.7rem;
+    font-size: 13px;
+    background: #fff;
+    color: #111827;
+}
+
+.dashboard-jik-empty,
+.dashboard-jik-empty-cell {
+    padding: 12px 0;
+    text-align: center;
+    color: #6b7280;
+    font-size: 13px;
+}
+
+.dashboard-jik-empty-cell {
+    border: 1px solid #e5e7eb;
+}
+
+.dashboard-jik-scroll {
+    max-height: 18.75rem;
+    overflow: auto;
+}
+
+.dashboard-jik-scroll table {
+    min-width: 34rem;
+}
+
+.dashboard-jik-scroll thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    text-align: left;
+    padding: 10px 12px;
+    color: #6b7280;
+    font-weight: 600;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    border: 1px solid #e5e7eb;
+    background: #f9fafb;
+}
+
+.dashboard-jik-scroll tbody td {
+    padding: 10px 12px;
+    border: 1px solid #e5e7eb;
+    vertical-align: middle;
+}
+
+.dashboard-jik-scroll .dashboard-jik-num {
+    text-align: center;
+}
+
+.dashboard-jik-scroll tbody td.dashboard-jik-waran {
+    font-weight: 600;
+    white-space: nowrap;
+    vertical-align: top;
+}
+
 @media (min-width: 640px) {
     .dashboard-stats {
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1466,6 +1543,23 @@
 }
 
 .dark .dashboard-table-scroll {
+    border-color: var(--sneat-border);
+}
+
+.dark .dashboard-jik-select {
+    background: var(--sneat-paper-bg);
+    border-color: var(--sneat-border);
+    color: var(--sneat-text-main);
+}
+
+.dark .dashboard-jik-scroll thead th {
+    background: rgba(255, 255, 255, 0.04);
+    border-color: var(--sneat-border);
+    color: var(--sneat-text-muted);
+}
+
+.dark .dashboard-jik-scroll tbody td,
+.dark .dashboard-jik-empty-cell {
     border-color: var(--sneat-border);
 }
 

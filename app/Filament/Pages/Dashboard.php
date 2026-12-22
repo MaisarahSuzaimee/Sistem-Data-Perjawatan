@@ -3,9 +3,11 @@
 namespace App\Filament\Pages;
 
 use App\Filament\Resources\Pegawais\PegawaiResource;
+use App\Models\Aktiviti;
 use App\Models\Hebahan;
 use App\Models\Pegawai;
 use App\Models\Program;
+use App\Models\Ptj;
 use App\Models\Waran;
 use App\Models\WaranJawatan;
 use App\Services\BuangPegawaiFromWaranService;
@@ -28,6 +30,8 @@ class Dashboard extends Page
 
     public bool $shouldOpenTransferNotice = false;
 
+    public ?int $jikPtjId = null;
+
     public static function getRoutePath(Panel $panel): string
     {
         return '/';
@@ -36,6 +40,10 @@ class Dashboard extends Page
     public function mount(): void
     {
         $this->shouldOpenTransferNotice = $this->pendingTransferNotifications()->isNotEmpty();
+
+        if ($this->canViewJikMengikutPtj() && ! $this->jikPtjId) {
+            $this->jikPtjId = $this->firstJikPtjId();
+        }
     }
 
     public function mountTransferNotice(): void
@@ -198,6 +206,9 @@ class Dashboard extends Page
             ->take(5)
             ->get();
 
+        $canViewJikMengikutPtj = $this->canViewJikMengikutPtj();
+        $jikPtjId = $canViewJikMengikutPtj ? $this->selectedJikPtjId() : null;
+
         return [
             'totalWaran' => $totalWaran,
             'totalPengisianSemasa' => $totalPengisianSemasa,
@@ -207,6 +218,118 @@ class Dashboard extends Page
                 ->sortBy(fn ($item) => (int) filter_var($item->nama_program, FILTER_SANITIZE_NUMBER_INT))
                 ->values(),
             'recentHebahans' => $recentHebahans,
+            'canViewJikMengikutPtj' => $canViewJikMengikutPtj,
+            'jikPtjOptions' => $canViewJikMengikutPtj
+                ? $this->jikPtjOptions()
+                : collect(),
+            'jikMengikutPtjGroups' => $jikPtjId
+                ? $this->jikMengikutPtjGroups($jikPtjId)
+                : collect(),
         ];
+    }
+
+    public function canViewJikMengikutPtj(): bool
+    {
+        $user = auth()->user();
+
+        return (bool) ($user?->isSuperAdmin() || $user?->isAdmin());
+    }
+
+    /**
+     * @return \Illuminate\Support\Collection<int, string>
+     */
+    protected function jikPtjOptions(): Collection
+    {
+        return Ptj::query()->orderBy('nama_ptj')->pluck('nama_ptj', 'id');
+    }
+
+    protected function firstJikPtjId(): ?int
+    {
+        $id = Ptj::query()->orderBy('nama_ptj')->value('id');
+
+        return $id ? (int) $id : null;
+    }
+
+    protected function selectedJikPtjId(): ?int
+    {
+        if ($this->jikPtjId && Ptj::query()->whereKey($this->jikPtjId)->exists()) {
+            return $this->jikPtjId;
+        }
+
+        return $this->firstJikPtjId();
+    }
+
+    /**
+     * @return Collection<int, array{waran_id: int, no_waran: string, rows: list<array{aktiviti: string, j: int, i: int, k: int, status: string}>}>
+     */
+    public function jikMengikutPtjGroups(int $ptjId): Collection
+    {
+        $items = WaranJawatan::query()
+            ->with(['waran:id,no_waran', 'aktiviti:id,no_aktivit,nama_aktiviti'])
+            ->where('ptj_id', $ptjId)
+            ->where(function ($query): void {
+                $query->whereNull('status')
+                    ->orWhere('status', '!=', 'removed');
+            })
+            ->get(['id', 'waran_id', 'aktiviti_id', 'pegawai_id', 'status']);
+
+        return $items
+            ->groupBy('waran_id')
+            ->map(function (Collection $waranItems, $waranId): array {
+                $waran = $waranItems->first()?->waran;
+
+                $rows = $waranItems
+                    ->groupBy(fn (WaranJawatan $item): string => (string) ($item->aktiviti_id ?? 'none'))
+                    ->map(function (Collection $aktivitiItems): array {
+                        $j = $aktivitiItems->count();
+                        $i = $aktivitiItems->filter(fn (WaranJawatan $item): bool => filled($item->pegawai_id))->count();
+                        $k = $j - $i;
+                        $aktiviti = $aktivitiItems->first()?->aktiviti;
+
+                        return [
+                            'aktiviti' => $this->aktivitiLabel($aktiviti),
+                            'sort' => (string) ($aktiviti?->no_aktivit ?? ''),
+                            'j' => $j,
+                            'i' => $i,
+                            'k' => $k,
+                            'status' => ($j === $i && $k === 0) ? 'Lengkap' : 'Tidak Lengkap',
+                        ];
+                    })
+                    ->sortBy('sort', SORT_NATURAL)
+                    ->values()
+                    ->map(fn (array $row): array => [
+                        'aktiviti' => $row['aktiviti'],
+                        'j' => $row['j'],
+                        'i' => $row['i'],
+                        'k' => $row['k'],
+                        'status' => $row['status'],
+                    ])
+                    ->all();
+
+                return [
+                    'waran_id' => (int) $waranId,
+                    'no_waran' => $waran?->no_waran ?: '-',
+                    'sort' => (string) ($waran?->no_waran ?? ''),
+                    'rows' => $rows,
+                ];
+            })
+            ->sortBy('sort', SORT_NATURAL)
+            ->values()
+            ->map(fn (array $group): array => [
+                'waran_id' => $group['waran_id'],
+                'no_waran' => $group['no_waran'],
+                'rows' => $group['rows'],
+            ]);
+    }
+
+    protected function aktivitiLabel(?Aktiviti $aktiviti): string
+    {
+        if (! $aktiviti) {
+            return 'Tiada Aktiviti';
+        }
+
+        $label = trim(($aktiviti->no_aktivit ?? '').' - '.($aktiviti->nama_aktiviti ?? ''), ' -');
+
+        return $label !== '' ? $label : 'Tiada Aktiviti';
     }
 }

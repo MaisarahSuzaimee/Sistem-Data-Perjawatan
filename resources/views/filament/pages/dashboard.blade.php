@@ -176,6 +176,68 @@
         </x-filament::section>
     </div>
 
+    @if ($canViewJikMengikutPtj)
+        <div class="dashboard-block">
+            <x-filament::section heading="JIK Mengikut PTJ">
+                <div class="dashboard-jik-toolbar">
+                    <label for="jik-ptj" class="dashboard-jik-label">PTJ</label>
+                    <select id="jik-ptj" wire:model.live="jikPtjId" class="dashboard-jik-select">
+                        @foreach ($jikPtjOptions as $ptjId => $namaPtj)
+                            <option value="{{ $ptjId }}">{{ $namaPtj }}</option>
+                        @endforeach
+                    </select>
+                </div>
+
+                @if (! $jikPtjId)
+                    <p class="dashboard-jik-empty">Tiada PTJ.</p>
+                @else
+                    <div class="dashboard-table-scroll dashboard-jik-scroll">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>No Waran</th>
+                                    <th>Aktiviti</th>
+                                    <th class="dashboard-jik-num">J</th>
+                                    <th class="dashboard-jik-num">I</th>
+                                    <th class="dashboard-jik-num">K</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @forelse ($jikMengikutPtjGroups as $group)
+                                    @foreach ($group['rows'] as $index => $row)
+                                        <tr>
+                                            @if ($index === 0)
+                                                <td rowspan="{{ count($group['rows']) }}" class="dashboard-jik-waran">
+                                                    {{ $group['no_waran'] }}
+                                                </td>
+                                            @endif
+                                            <td>{{ $row['aktiviti'] }}</td>
+                                            <td class="dashboard-jik-num">{{ $row['j'] }}</td>
+                                            <td class="dashboard-jik-num">{{ $row['i'] }}</td>
+                                            <td class="dashboard-jik-num">{{ $row['k'] }}</td>
+                                            <td>
+                                                @if ($row['status'] === 'Lengkap')
+                                                    <x-filament::badge color="success">Lengkap</x-filament::badge>
+                                                @else
+                                                    <x-filament::badge color="danger">Tidak Lengkap</x-filament::badge>
+                                                @endif
+                                            </td>
+                                        </tr>
+                                    @endforeach
+                                @empty
+                                    <tr>
+                                        <td colspan="6" class="dashboard-jik-empty-cell">Tiada waran jawatan untuk PTJ ini.</td>
+                                    </tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+                @endif
+            </x-filament::section>
+        </div>
+    @endif
+
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
     <script>
@@ -390,6 +452,34 @@
 
         document.addEventListener('DOMContentLoaded', initDashboardMotion);
         document.addEventListener('livewire:navigated', initDashboardMotion);
+
+        // Changing the JIK PTJ re-renders this Livewire page and empties the
+        // ApexCharts host. Chart init only runs on first load, so the donut
+        // has to be drawn again after that update.
+        function refreshDashboardChartsAfterLivewireUpdate() {
+            if (! document.getElementById('statusChart')) {
+                return;
+            }
+
+            whenChartLibsReady(initDashboardCharts);
+        }
+
+        function bindDashboardChartRefresh() {
+            if (! window.Livewire || window.__dashboardChartRefreshBound) {
+                return;
+            }
+
+            window.__dashboardChartRefreshBound = true;
+
+            Livewire.hook('commit', ({ succeed }) => {
+                succeed(() => {
+                    requestAnimationFrame(refreshDashboardChartsAfterLivewireUpdate);
+                });
+            });
+        }
+
+        document.addEventListener('livewire:init', bindDashboardChartRefresh);
+        bindDashboardChartRefresh();
     </script>
 
     </div>
