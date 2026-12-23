@@ -1364,6 +1364,31 @@
     min-width: 0;
 }
 
+.dashboard-hebahan-title {
+    margin: 0;
+    font-weight: 600;
+    font-size: 13px;
+}
+
+.dashboard-hebahan-body {
+    margin: 2px 0 0;
+    font-size: 12px;
+    color: #6b7280;
+}
+
+.dashboard-hebahan-link {
+    font-size: 12px;
+    color: #0ea5e9;
+    text-decoration: underline;
+}
+
+.dashboard-hebahan-empty {
+    padding: 8px 0;
+    text-align: center;
+    color: #6b7280;
+    font-size: 13px;
+}
+
 .dashboard-hebahan-date {
     flex-shrink: 0;
     font-size: 12px;
@@ -1416,6 +1441,84 @@
     min-width: 36rem;
     border-collapse: collapse;
     font-size: 13px;
+}
+
+.dashboard-recent-table thead th {
+    text-align: left;
+    padding: 10px 12px;
+    color: #6b7280;
+    font-weight: 600;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    border: 1px solid #e5e7eb;
+    background: #f9fafb;
+}
+
+.dashboard-recent-table tbody td {
+    padding: 10px 12px;
+    border: 1px solid #e5e7eb;
+}
+
+.dashboard-recent-table tbody tr {
+    transition: background-color 0.15s ease;
+}
+
+.dashboard-recent-table tbody tr:hover {
+    background: #f9fafb;
+}
+
+.dashboard-recent-heading {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.dashboard-recent-num {
+    text-align: center;
+}
+
+.dashboard-recent-link {
+    color: #4f46e5;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.dashboard-recent-empty {
+    padding: 16px 0;
+    text-align: center;
+    color: #6b7280;
+    border: 1px solid #e5e7eb;
+}
+
+.dashboard-count {
+    display: inline-flex;
+    min-width: 24px;
+    justify-content: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-weight: 600;
+    font-size: 12px;
+}
+
+.dashboard-count-j {
+    background: #f3f4f6;
+    color: #374151;
+}
+
+.dashboard-count-i {
+    background: #dcfce7;
+    color: #15803d;
+}
+
+.dashboard-count-k {
+    background: #fef3c7;
+    color: #b45309;
+}
+
+.dashboard-count-k.is-negative {
+    background: #fee2e2;
+    color: #b91c1c;
 }
 
 .dashboard-jik-toolbar {
@@ -1598,6 +1701,60 @@
     border-color: var(--sneat-border);
 }
 
+.dark .dashboard-recent-table thead th,
+.dark .dashboard-recent-table tbody td,
+.dark .dashboard-recent-empty {
+    border-color: var(--sneat-border);
+}
+
+.dark .dashboard-recent-table thead th {
+    background: #10262d;
+    color: var(--sneat-text-muted);
+}
+
+.dark .dashboard-recent-table tbody tr:hover {
+    background: rgba(255, 255, 255, 0.04);
+}
+
+.dark .dashboard-recent-link {
+    color: #a5b4fc;
+}
+
+.dark .dashboard-recent-empty,
+.dark .dashboard-hebahan-date,
+.dark .dashboard-hebahan-body,
+.dark .dashboard-hebahan-empty {
+    color: var(--sneat-text-muted);
+}
+
+.dark .dashboard-hebahan-link {
+    color: #7dd3fc;
+}
+
+.dark .dashboard-count-j {
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--sneat-text-main);
+}
+
+.dark .dashboard-count-i {
+    background: rgba(16, 185, 129, 0.18);
+    color: #6ee7b7;
+}
+
+.dark .dashboard-count-k {
+    background: rgba(245, 158, 11, 0.18);
+    color: #fcd34d;
+}
+
+.dark .dashboard-count-k.is-negative {
+    background: rgba(244, 63, 94, 0.18);
+    color: #fda4af;
+}
+
+.dark .dashboard-jik-label {
+    color: var(--sneat-text-muted);
+}
+
 .dark .dashboard-jik-select {
     background: var(--sneat-paper-bg);
     border-color: var(--sneat-border);
@@ -1609,7 +1766,7 @@
 }
 
 .dark .dashboard-jik-scroll thead th {
-    background: rgba(255, 255, 255, 0.04);
+    background: #10262d;
     border-color: var(--sneat-border);
     color: var(--sneat-text-muted);
 }
@@ -1621,7 +1778,7 @@
 }
 
 .dark .dashboard-jik-scroll tfoot td {
-    background: rgba(255, 255, 255, 0.04);
+    background-color: #10262d;
 }
 
 .dark .dashboard-jik-progress-track {
@@ -1787,6 +1944,24 @@
     word-break: normal;
     color: var(--sneat-text-main);
     font-size: 0.75rem;
+}
+
+.waran-summary-text {
+    color: #111827;
+}
+
+.waran-summary-text.is-inactive {
+    color: #9ca3af;
+}
+
+.dark .waran-summary-text,
+.dark .fi-ta-cell .text-black {
+    color: var(--sneat-text-main);
+}
+
+.dark .waran-summary-text.is-inactive,
+.dark .fi-ta-cell .text-gray-400 {
+    color: var(--sneat-text-muted);
 }
 
 .fi-program-matrix-aktiviti:not(:nth-last-child(-n + 2)),

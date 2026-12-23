@@ -11,14 +11,14 @@
             @forelse($recentHebahans as $hebahan)
                 <div class="dashboard-hebahan-item">
                     <div class="dashboard-hebahan-copy">
-                        <p style="margin:0; font-weight:600; font-size:13px;">{{ $hebahan->tajuk }}</p>
+                        <p class="dashboard-hebahan-title">{{ $hebahan->tajuk }}</p>
                         @if ($hebahan->kandungan)
-                            <p style="margin:2px 0 0; font-size:12px; color:#6b7280;">
+                            <p class="dashboard-hebahan-body">
                                 {{ \Illuminate\Support\Str::limit(strip_tags($hebahan->kandungan), 100) }}</p>
                         @endif
                         @if ($hebahan->lampiran)
                             <a href="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($hebahan->lampiran) }}"
-                                target="_blank" style="font-size:12px; color:#0ea5e9; text-decoration:underline;">
+                                target="_blank" class="dashboard-hebahan-link">
                                 Lihat Lampiran
                             </a>
                         @endif
@@ -26,7 +26,7 @@
                     <span class="dashboard-hebahan-date">{{ $hebahan->tarikh_hebahan->translatedFormat('d M Y') }}</span>
                 </div>
             @empty
-                <p style="padding:8px 0; text-align:center; color:#6b7280; font-size:13px;">Tiada hebahan buat masa ini.
+                <p class="dashboard-hebahan-empty">Tiada hebahan buat masa ini.
                 </p>
             @endforelse
         </x-filament::section>
@@ -107,54 +107,49 @@
 
         <x-filament::section heading="Waran Terbaharu">
             <div class="dashboard-table-scroll">
-                <table>
+                <table class="dashboard-recent-table">
                     <thead>
-                        <tr style="background:#f9fafb;">
-                            <th style="text-align:left; padding:10px 12px; color:#6b7280; font-weight:600; font-size:11px; text-transform:uppercase; letter-spacing:.03em; border:1px solid #e5e7eb;">
-                                <span style="display:inline-flex; align-items:center; gap:6px;">
+                        <tr>
+                            <th>
+                                <span class="dashboard-recent-heading">
                                     <x-filament::icon icon="heroicon-o-document-text" class="w-3.5 h-3.5 text-fg-indigo" />
                                     No. Waran
                                 </span>
                             </th>
-                            <th style="text-align:left; padding:10px 12px; color:#6b7280; font-weight:600; font-size:11px; text-transform:uppercase; letter-spacing:.03em; border:1px solid #e5e7eb;">Jenis</th>
-                            <th style="text-align:center; padding:10px 12px; color:#6b7280; font-weight:600; font-size:11px; text-transform:uppercase; letter-spacing:.03em; border:1px solid #e5e7eb;">J</th>
-                            <th style="text-align:center; padding:10px 12px; color:#6b7280; font-weight:600; font-size:11px; text-transform:uppercase; letter-spacing:.03em; border:1px solid #e5e7eb;">I</th>
-                            <th style="text-align:center; padding:10px 12px; color:#6b7280; font-weight:600; font-size:11px; text-transform:uppercase; letter-spacing:.03em; border:1px solid #e5e7eb;">K</th>
-                            <th style="text-align:left; padding:10px 12px; color:#6b7280; font-weight:600; font-size:11px; text-transform:uppercase; letter-spacing:.03em; border:1px solid #e5e7eb;">Status</th>
+                            <th>Jenis</th>
+                            <th class="dashboard-recent-num">J</th>
+                            <th class="dashboard-recent-num">I</th>
+                            <th class="dashboard-recent-num">K</th>
+                            <th>Status</th>
                         </tr>
                     </thead>
                     <tbody>
                         @forelse($recentWarans as $waran)
                             @php $status = $waran->status_jik; @endphp
-                            <tr style="transition:background-color .15s ease;"
-                                onmouseover="this.style.backgroundColor='#f9fafb'" onmouseout="this.style.backgroundColor='transparent'">
-                                <td style="padding:10px 12px; border:1px solid #e5e7eb;">
+                            <tr>
+                                <td>
                                     <a href="{{ \App\Filament\Resources\Warans\WaranResource::getUrl('view', ['record' => $waran]) }}"
-                                        style="color:#4f46e5; font-weight:600; text-decoration:none;">
+                                        class="dashboard-recent-link">
                                         {{ $waran->no_waran }}
                                     </a>
                                 </td>
-                                <td style="padding:10px 12px; border:1px solid #e5e7eb;">
+                                <td>
                                     @if ($waran->jenis === 'Tambah')
                                         <x-filament::badge color="success" icon="heroicon-o-plus">Tambah</x-filament::badge>
                                     @else
                                         <x-filament::badge color="warning" icon="heroicon-o-minus">Tolak</x-filament::badge>
                                     @endif
                                 </td>
-                                <td style="padding:10px 12px; text-align:center; border:1px solid #e5e7eb;">
-                                    <span style="display:inline-flex; min-width:24px; justify-content:center; padding:2px 8px; border-radius:999px; font-weight:600; font-size:12px; background:#f3f4f6; color:#374151;">{{ $waran->jik }}</span>
+                                <td class="dashboard-recent-num">
+                                    <span class="dashboard-count dashboard-count-j">{{ $waran->jik }}</span>
                                 </td>
-                                <td style="padding:10px 12px; text-align:center; border:1px solid #e5e7eb;">
-                                    <span style="display:inline-flex; min-width:24px; justify-content:center; padding:2px 8px; border-radius:999px; font-weight:600; font-size:12px; background:#dcfce7; color:#15803d;">{{ $waran->isi_count }}</span>
+                                <td class="dashboard-recent-num">
+                                    <span class="dashboard-count dashboard-count-i">{{ $waran->isi_count }}</span>
                                 </td>
-                                <td style="padding:10px 12px; text-align:center; border:1px solid #e5e7eb;">
-                                    @if ($waran->kosong_count < 0)
-                                        <span style="display:inline-flex; min-width:24px; justify-content:center; padding:2px 8px; border-radius:999px; font-weight:600; font-size:12px; background:#fee2e2; color:#b91c1c;">{{ $waran->kosong_count }}</span>
-                                    @else
-                                        <span style="display:inline-flex; min-width:24px; justify-content:center; padding:2px 8px; border-radius:999px; font-weight:600; font-size:12px; background:#fef3c7; color:#b45309;">{{ $waran->kosong_count }}</span>
-                                    @endif
+                                <td class="dashboard-recent-num">
+                                    <span @class(['dashboard-count', 'dashboard-count-k', 'is-negative' => $waran->kosong_count < 0])>{{ $waran->kosong_count }}</span>
                                 </td>
-                                <td style="padding:10px 12px; border:1px solid #e5e7eb;">
+                                <td>
                                     @if ($status === 'Lebih')
                                         <x-filament::badge color="success">{{ $status }}</x-filament::badge>
                                     @elseif($status === 'Kurang')
@@ -166,7 +161,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="6" style="padding:16px 0; text-align:center; color:#6b7280; border:1px solid #e5e7eb;">Tiada waran
+                                <td colspan="6" class="dashboard-recent-empty">Tiada waran
                                     ditemui.</td>
                             </tr>
                         @endforelse
@@ -310,6 +305,20 @@
             });
         }
 
+        function isDashboardDarkMode() {
+            return document.documentElement.classList.contains('dark');
+        }
+
+        function dashboardChartTheme() {
+            const dark = isDashboardDarkMode();
+
+            return {
+                muted: dark ? '#9fb6b1' : '#6b7280',
+                value: dark ? '#cfe8e3' : '#32475c',
+                grid: dark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(15, 23, 42, 0.08)',
+            };
+        }
+
         function initDashboardCharts() {
             const statusEl = document.getElementById('statusChart');
             const programEl = document.getElementById('programChart');
@@ -319,6 +328,7 @@
             }
 
             const reduceMotion = prefersReducedMotion();
+            const chartTheme = dashboardChartTheme();
 
             // Destroy any chart already bound to these elements (Filament's
             // SPA navigation can re-run this without a full page reload).
@@ -377,13 +387,13 @@
                                     showAlways: true,
                                     label: 'Jumlah',
                                     fontSize: '12px',
-                                    color: '#6b7280',
+                                    color: chartTheme.muted,
                                     formatter: () => '{{ $totalWaran }}',
                                 },
                                 value: {
                                     fontSize: '24px',
                                     fontWeight: 700,
-                                    color: '#32475c',
+                                    color: chartTheme.value,
                                 },
                             },
                         },
@@ -438,8 +448,12 @@
                         y: {
                             beginAtZero: true,
                             ticks: {
-                                stepSize: 1
-                            }
+                                stepSize: 1,
+                                color: chartTheme.muted,
+                            },
+                            grid: {
+                                color: chartTheme.grid,
+                            },
                         },
                         x: {
                             grid: {
@@ -448,7 +462,8 @@
                             ticks: {
                                 autoSkip: true,
                                 maxRotation: 45,
-                                minRotation: 0
+                                minRotation: 0,
+                                color: chartTheme.muted,
                             }
                         }
                     }
@@ -483,6 +498,44 @@
 
         document.addEventListener('DOMContentLoaded', initDashboardMotion);
         document.addEventListener('livewire:navigated', initDashboardMotion);
+        function redrawDashboardChartsForTheme() {
+            if (! document.getElementById('statusChart') || ! document.getElementById('programChart')) {
+                return;
+            }
+
+            // Filament applies the html.dark class from an Alpine effect after
+            // theme-changed fires, so wait until that class has settled.
+            requestAnimationFrame(() => {
+                requestAnimationFrame(() => whenChartLibsReady(initDashboardCharts));
+            });
+        }
+
+        window.__redrawDashboardChartsForTheme = redrawDashboardChartsForTheme;
+
+        if (! window.__dashboardThemeRedrawBound) {
+            window.__dashboardThemeRedrawBound = true;
+
+            const redraw = () => window.__redrawDashboardChartsForTheme?.();
+
+            window.addEventListener('theme-changed', redraw);
+
+            let lastDashboardDarkMode = document.documentElement.classList.contains('dark');
+            const dashboardThemeObserver = new MutationObserver(() => {
+                const dark = document.documentElement.classList.contains('dark');
+
+                if (dark === lastDashboardDarkMode) {
+                    return;
+                }
+
+                lastDashboardDarkMode = dark;
+                redraw();
+            });
+
+            dashboardThemeObserver.observe(document.documentElement, {
+                attributes: true,
+                attributeFilter: ['class'],
+            });
+        }
 
         // Changing the JIK PTJ re-renders this Livewire page and empties the
         // ApexCharts host. Chart init only runs on first load, so the donut
