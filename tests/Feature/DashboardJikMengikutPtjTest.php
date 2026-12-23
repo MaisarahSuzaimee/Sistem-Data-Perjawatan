@@ -232,10 +232,15 @@ it('calculates J I K and status for the selected PTJ by waran and aktiviti', fun
         ->assertSee('WP 45/2025')
         ->assertSee('1.2 - Aktiviti 1')
         ->assertSee('1.3 - Aktiviti 2')
-        ->assertSee('Tidak Lengkap')
-        ->assertSee('Lengkap');
+        ->assertSee('Jumlah')
+        ->assertSee('80%')
+        ->assertSee('100%')
+        ->assertSee('88%')
+        ->assertDontSee('Tidak Lengkap')
+        ->assertDontSee('Lengkap');
 
     $groups = $component->instance()->jikMengikutPtjGroups($ptj->id);
+    $totals = $component->instance()->jikMengikutPtjTotals($groups);
 
     expect($groups)->toHaveCount(1)
         ->and($groups[0]['no_waran'])->toBe('WP 45/2025')
@@ -253,5 +258,11 @@ it('calculates J I K and status for the selected PTJ by waran and aktiviti', fun
             'i' => 6,
             'k' => 0,
             'status' => 'Lengkap',
+        ])
+        ->and($totals)->toMatchArray([
+            'j' => 16,
+            'i' => 14,
+            'k' => 2,
+            'status' => 'Tidak Lengkap',
         ]);
 });

@@ -208,6 +208,9 @@ class Dashboard extends Page
 
         $canViewJikMengikutPtj = $this->canViewJikMengikutPtj();
         $jikPtjId = $canViewJikMengikutPtj ? $this->selectedJikPtjId() : null;
+        $jikMengikutPtjGroups = $jikPtjId
+            ? $this->jikMengikutPtjGroups($jikPtjId)
+            : collect();
 
         return [
             'totalWaran' => $totalWaran,
@@ -222,9 +225,8 @@ class Dashboard extends Page
             'jikPtjOptions' => $canViewJikMengikutPtj
                 ? $this->jikPtjOptions()
                 : collect(),
-            'jikMengikutPtjGroups' => $jikPtjId
-                ? $this->jikMengikutPtjGroups($jikPtjId)
-                : collect(),
+            'jikMengikutPtjGroups' => $jikMengikutPtjGroups,
+            'jikMengikutPtjTotals' => $this->jikMengikutPtjTotals($jikMengikutPtjGroups),
         ];
     }
 
@@ -320,6 +322,32 @@ class Dashboard extends Page
                 'no_waran' => $group['no_waran'],
                 'rows' => $group['rows'],
             ]);
+    }
+
+    /**
+     * @param  Collection<int, array{waran_id: int, no_waran: string, rows: list<array{aktiviti: string, j: int, i: int, k: int, status: string}>}>  $groups
+     * @return array{j: int, i: int, k: int, status: string}
+     */
+    public function jikMengikutPtjTotals(Collection $groups): array
+    {
+        $j = 0;
+        $i = 0;
+
+        foreach ($groups as $group) {
+            foreach ($group['rows'] as $row) {
+                $j += $row['j'];
+                $i += $row['i'];
+            }
+        }
+
+        $k = $j - $i;
+
+        return [
+            'j' => $j,
+            'i' => $i,
+            'k' => $k,
+            'status' => ($j === $i && $k === 0) ? 'Lengkap' : 'Tidak Lengkap',
+        ];
     }
 
     protected function aktivitiLabel(?Aktiviti $aktiviti): string

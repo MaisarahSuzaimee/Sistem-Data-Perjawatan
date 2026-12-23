@@ -217,11 +217,15 @@
                                             <td class="dashboard-jik-num">{{ $row['i'] }}</td>
                                             <td class="dashboard-jik-num">{{ $row['k'] }}</td>
                                             <td>
-                                                @if ($row['status'] === 'Lengkap')
-                                                    <x-filament::badge color="success">Lengkap</x-filament::badge>
-                                                @else
-                                                    <x-filament::badge color="danger">Tidak Lengkap</x-filament::badge>
-                                                @endif
+                                                @php
+                                                    $progress = $row['j'] > 0 ? (int) round(($row['i'] / $row['j']) * 100) : 0;
+                                                @endphp
+                                                <div class="dashboard-jik-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ $progress }}" aria-label="Pengisian {{ $progress }}%">
+                                                    <span class="dashboard-jik-progress-track">
+                                                        <span class="dashboard-jik-progress-fill {{ $progress >= 100 ? 'is-complete' : '' }}" style="width: {{ $progress }}%;"></span>
+                                                    </span>
+                                                    <span class="dashboard-jik-progress-label">{{ $progress }}%</span>
+                                                </div>
                                             </td>
                                         </tr>
                                     @endforeach
@@ -231,6 +235,29 @@
                                     </tr>
                                 @endforelse
                             </tbody>
+                            @if ($jikMengikutPtjGroups->isNotEmpty())
+                                <tfoot>
+                                    <tr>
+                                        <td colspan="2">Jumlah</td>
+                                        <td class="dashboard-jik-num">{{ $jikMengikutPtjTotals['j'] }}</td>
+                                        <td class="dashboard-jik-num">{{ $jikMengikutPtjTotals['i'] }}</td>
+                                        <td class="dashboard-jik-num">{{ $jikMengikutPtjTotals['k'] }}</td>
+                                        <td>
+                                            @php
+                                                $totalProgress = $jikMengikutPtjTotals['j'] > 0
+                                                    ? (int) round(($jikMengikutPtjTotals['i'] / $jikMengikutPtjTotals['j']) * 100)
+                                                    : 0;
+                                            @endphp
+                                            <div class="dashboard-jik-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ $totalProgress }}" aria-label="Jumlah pengisian {{ $totalProgress }}%">
+                                                <span class="dashboard-jik-progress-track">
+                                                    <span class="dashboard-jik-progress-fill {{ $totalProgress >= 100 ? 'is-complete' : '' }}" style="width: {{ $totalProgress }}%;"></span>
+                                                </span>
+                                                <span class="dashboard-jik-progress-label">{{ $totalProgress }}%</span>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                </tfoot>
+                            @endif
                         </table>
                     </div>
                 @endif

@@ -1456,7 +1456,7 @@
 }
 
 .dashboard-jik-scroll {
-    max-height: 18.75rem;
+    max-height: 21.25rem;
     overflow: auto;
 }
 
@@ -1493,6 +1493,52 @@
     font-weight: 600;
     white-space: nowrap;
     vertical-align: top;
+}
+
+.dashboard-jik-scroll tfoot td {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    padding: 10px 12px;
+    border: 1px solid #e5e7eb;
+    background: #f9fafb;
+    font-weight: 700;
+    vertical-align: middle;
+}
+
+.dashboard-jik-progress {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 5.5rem;
+}
+
+.dashboard-jik-progress-track {
+    display: block;
+    flex: 1;
+    height: 6px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: #e5e7eb;
+}
+
+.dashboard-jik-progress-fill {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: #f59e0b;
+}
+
+.dashboard-jik-progress-fill.is-complete {
+    background: #10b981;
+}
+
+.dashboard-jik-progress-label {
+    min-width: 2.1rem;
+    color: #6b7280;
+    font-size: 11px;
+    font-weight: 600;
+    text-align: right;
 }
 
 @media (min-width: 640px) {
@@ -1559,8 +1605,21 @@
 }
 
 .dark .dashboard-jik-scroll tbody td,
+.dark .dashboard-jik-scroll tfoot td,
 .dark .dashboard-jik-empty-cell {
     border-color: var(--sneat-border);
+}
+
+.dark .dashboard-jik-scroll tfoot td {
+    background: rgba(255, 255, 255, 0.04);
+}
+
+.dark .dashboard-jik-progress-track {
+    background: rgba(255, 255, 255, 0.12);
+}
+
+.dark .dashboard-jik-progress-label {
+    color: var(--sneat-text-muted);
 }
 
 /* ━━━━━━━━━━━━━━━━━━━━ TABLES (Sneat Bordered) ━━━━━━━━━━━━━━━━━━━━ */
