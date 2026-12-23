@@ -100,7 +100,7 @@ class Waran extends Model
     {
         return $this->aktivitiListEntries()
             ->map(function (array $entry): string {
-                $class = $entry['inactive'] ? 'text-gray-400' : 'text-black';
+                $class = $entry['inactive'] ? 'waran-summary-text is-inactive' : 'waran-summary-text';
 
                 return "<span class='{$class}'>".e($entry['label']).'</span>';
             });
@@ -140,7 +140,7 @@ class Waran extends Model
     {
         return $this->penempatanListEntries()
             ->map(function (array $entry): string {
-                $class = $entry['inactive'] ? 'text-gray-400' : 'text-black';
+                $class = $entry['inactive'] ? 'waran-summary-text is-inactive' : 'waran-summary-text';
 
                 return "<span class='{$class}'>".e($entry['label']).'</span>';
             });
@@ -183,7 +183,7 @@ class Waran extends Model
                 // ONLY grey if ALL are inactive
                 $isInactive = $items->every(fn ($item) => $item->status === 'removed');
 
-                $class = $isInactive ? 'text-gray-400' : 'text-black';
+                $class = $isInactive ? 'waran-summary-text is-inactive' : 'waran-summary-text';
 
                 return "<span class='{$class}'>"
                     .$butiran." ({$count})"

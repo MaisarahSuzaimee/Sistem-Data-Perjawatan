@@ -16,7 +16,7 @@
             class="w-full whitespace-nowrap px-4 py-2.5 border border-white rounded-s-base transition
                 {{ $this->viewMode === 'catalog'
                     ? 'bg-blue-500 text-white'
-                    : 'bg-neutral-50 text-black' }}">
+                    : 'bg-neutral-50 text-black dark:bg-white/5 dark:text-white' }}">
             Semua
         </button>
     </li>
@@ -25,7 +25,7 @@
             class="w-full whitespace-nowrap px-4 py-2.5 border border-white rounded-e-base transition
                 {{ $this->viewMode === 'dibuang'
                     ? 'bg-blue-500 text-white'
-                    : 'bg-neutral-50 text-black' }}">
+                    : 'bg-neutral-50 text-black dark:bg-white/5 dark:text-white' }}">
             Ditolak
         </button>
     </li>
