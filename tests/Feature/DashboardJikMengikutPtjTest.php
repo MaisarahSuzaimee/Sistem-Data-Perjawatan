@@ -128,14 +128,21 @@ function makeDashboardUser(int $role, ?int $ptjId = null): User
     ]);
 }
 
-it('shows JIK Mengikut PTJ only to admin and superadmin', function () {
+it('shows JIK Mengikut PTJ to admin, superadmin, and the user own PTJ', function () {
     $ptj = Ptj::create(['nama_ptj' => 'HOSPITAL UJIAN', 'kod_ptj' => 4101]);
+    $otherPtj = Ptj::create(['nama_ptj' => 'Z HOSPITAL LAIN', 'kod_ptj' => 4104]);
 
     $this->actingAs(makeDashboardUser(3, $ptj->id));
 
     Livewire::test(Dashboard::class)
         ->assertSuccessful()
-        ->assertDontSee('JIK Mengikut PTJ');
+        ->assertSee('JIK Mengikut PTJ')
+        ->assertSee('HOSPITAL UJIAN')
+        ->assertDontSee('Z HOSPITAL LAIN')
+        ->assertDontSee('id="jik-ptj"', false)
+        ->assertSet('jikPtjId', $ptj->id)
+        ->set('jikPtjId', $otherPtj->id)
+        ->assertSet('jikPtjId', $ptj->id);
 
     $this->actingAs(makeDashboardUser(2));
 

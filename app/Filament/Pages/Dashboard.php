@@ -212,6 +212,10 @@ class Dashboard extends Page
             ? $this->jikMengikutPtjGroups($jikPtjId)
             : collect();
 
+        if ($canViewJikMengikutPtj) {
+            $this->jikPtjId = $jikPtjId;
+        }
+
         return [
             'totalWaran' => $totalWaran,
             'totalPengisianSemasa' => $totalPengisianSemasa,
@@ -222,7 +226,11 @@ class Dashboard extends Page
                 ->values(),
             'recentHebahans' => $recentHebahans,
             'canViewJikMengikutPtj' => $canViewJikMengikutPtj,
-            'jikPtjOptions' => $canViewJikMengikutPtj
+            'canChooseJikPtj' => $this->canChooseJikPtj(),
+            'jikPtjName' => $jikPtjId
+                ? (string) (Ptj::query()->whereKey($jikPtjId)->value('nama_ptj') ?? '')
+                : '',
+            'jikPtjOptions' => $this->canChooseJikPtj()
                 ? $this->jikPtjOptions()
                 : collect(),
             'jikMengikutPtjGroups' => $jikMengikutPtjGroups,
@@ -234,11 +242,29 @@ class Dashboard extends Page
     {
         $user = auth()->user();
 
+        if ($user?->isSuperAdmin() || $user?->isAdmin()) {
+            return true;
+        }
+
+        return (bool) ($user?->isUser() && filled($user->ptj_id));
+    }
+
+    public function canChooseJikPtj(): bool
+    {
+        $user = auth()->user();
+
         return (bool) ($user?->isSuperAdmin() || $user?->isAdmin());
     }
 
+    public function updatedJikPtjId(): void
+    {
+        if (! $this->canChooseJikPtj()) {
+            $this->jikPtjId = $this->ownJikPtjId();
+        }
+    }
+
     /**
-     * @return \Illuminate\Support\Collection<int, string>
+     * @return Collection<int, string>
      */
     protected function jikPtjOptions(): Collection
     {
@@ -247,13 +273,32 @@ class Dashboard extends Page
 
     protected function firstJikPtjId(): ?int
     {
+        if (! $this->canChooseJikPtj()) {
+            return $this->ownJikPtjId();
+        }
+
         $id = Ptj::query()->orderBy('nama_ptj')->value('id');
 
         return $id ? (int) $id : null;
     }
 
+    protected function ownJikPtjId(): ?int
+    {
+        $id = auth()->user()?->ptj_id;
+
+        if (! $id || ! Ptj::query()->whereKey($id)->exists()) {
+            return null;
+        }
+
+        return (int) $id;
+    }
+
     protected function selectedJikPtjId(): ?int
     {
+        if (! $this->canChooseJikPtj()) {
+            return $this->ownJikPtjId();
+        }
+
         if ($this->jikPtjId && Ptj::query()->whereKey($this->jikPtjId)->exists()) {
             return $this->jikPtjId;
         }
@@ -266,6 +311,10 @@ class Dashboard extends Page
      */
     public function jikMengikutPtjGroups(int $ptjId): Collection
     {
+        if (! $this->canChooseJikPtj() && $ptjId !== $this->ownJikPtjId()) {
+            return collect();
+        }
+
         $items = WaranJawatan::query()
             ->with(['waran:id,no_waran', 'aktiviti:id,no_aktivit,nama_aktiviti'])
             ->where('ptj_id', $ptjId)

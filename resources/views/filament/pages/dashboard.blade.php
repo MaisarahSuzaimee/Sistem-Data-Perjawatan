@@ -181,11 +181,15 @@
             <x-filament::section heading="JIK Mengikut PTJ">
                 <div class="dashboard-jik-toolbar">
                     <label for="jik-ptj" class="dashboard-jik-label">PTJ</label>
-                    <select id="jik-ptj" wire:model.live="jikPtjId" class="dashboard-jik-select">
-                        @foreach ($jikPtjOptions as $ptjId => $namaPtj)
-                            <option value="{{ $ptjId }}">{{ $namaPtj }}</option>
-                        @endforeach
-                    </select>
+                    @if ($canChooseJikPtj)
+                        <select id="jik-ptj" wire:model.live="jikPtjId" class="dashboard-jik-select">
+                            @foreach ($jikPtjOptions as $ptjId => $namaPtj)
+                                <option value="{{ $ptjId }}">{{ $namaPtj }}</option>
+                            @endforeach
+                        </select>
+                    @else
+                        <span class="dashboard-jik-ptj-name">{{ $jikPtjName }}</span>
+                    @endif
                 </div>
 
                 @if (! $jikPtjId)

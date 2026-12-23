@@ -1443,6 +1443,12 @@
     color: #111827;
 }
 
+.dashboard-jik-ptj-name {
+    font-size: 13px;
+    font-weight: 600;
+    color: #111827;
+}
+
 .dashboard-jik-empty,
 .dashboard-jik-empty-cell {
     padding: 12px 0;
@@ -1595,6 +1601,10 @@
 .dark .dashboard-jik-select {
     background: var(--sneat-paper-bg);
     border-color: var(--sneat-border);
+    color: var(--sneat-text-main);
+}
+
+.dark .dashboard-jik-ptj-name {
     color: var(--sneat-text-main);
 }
 
