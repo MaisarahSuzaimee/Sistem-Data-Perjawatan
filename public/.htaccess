@@ -5,6 +5,12 @@
 
     RewriteEngine On
 
+    # Only the PHP entry points listed here may run. Any other PHP file in public/ gets 403.
+    RewriteCond %{REQUEST_FILENAME} -f
+    RewriteCond %{REQUEST_URI} !^/index\.php(?:/|$)
+    RewriteCond %{REQUEST_URI} !^/deploy\.php$
+    RewriteRule \.(?:php\d?|phtml|pht|phar)(?:/|$) - [F,L,NC]
+
     # Block obvious scanner / CMS probes (return 403)
     RewriteRule ^(?:wp-admin|wp-login\.php|wp-content|wp-includes|xmlrpc\.php)(?:/|$) - [F,L,NC]
     RewriteRule ^(?:wordpress|wlwmanifest\.xml)(?:/|$) - [F,L,NC]

@@ -1,6 +1,7 @@
 <?php
 
 use App\Filament\Support\BlockedForeignKeyDelete;
+use App\Http\Middleware\PreventSearchIndexing;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -14,6 +15,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->redirectGuestsTo('/app/login');
+        $middleware->prepend(PreventSearchIndexing::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->render(function (QueryException $exception) {

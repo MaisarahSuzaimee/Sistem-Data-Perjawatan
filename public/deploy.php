@@ -1,15 +1,15 @@
 <?php
 /**
  * Deploy trigger: check GitHub for a new commit, git pull only if found.
- * Upload via Hestia File Manager into public/. Replace SECRET_TOKEN below
- * before uploading. Trigger with: https://your-domain/deploy.php?token=YOUR_TOKEN
+ * The token is DEPLOY_TOKEN in the server's .env, never in this file. The GitHub
+ * Actions secret DEPLOY_TOKEN has to hold the same value. Send it in the
+ * X-Deploy-Token header.
  */
 
 // ---- Config ---------------------------------------------------------
 
-// Replace with your own random string any time you want to rotate it
-// (also update DEPLOY_TOKEN secret on GitHub to match).
-const SECRET_TOKEN = '4d1e3b5fa1a37b78e26dff4ba59762627ad921907cdb4f4aafe68c0bcd549171';
+// The deploy token is read from this file, which is not in git.
+const ENV_FILE = __DIR__ . '/../.env';
 
 // Absolute path to the folder containing .git. Default assumes this file
 // sits in public/ and the repo root is one level up.
@@ -32,6 +32,9 @@ const RUN_NPM_BUILD = true;
 // Run `php artisan migrate --force` after a successful pull.
 const RUN_MIGRATIONS = true;
 
+// Run `php artisan optimize:clear` and `php artisan optimize` after the migrations.
+const REBUILD_CACHES = true;
+
 // Extra absolute paths to try for each binary, in case it's installed but
 // not on the web server user's PATH. First working one wins; 'command -v'
 // (searched with an expanded PATH) is tried before these.
@@ -47,6 +50,14 @@ function respond(int $httpCode, string $text): void
     header('Content-Type: text/plain; charset=utf-8');
     echo $text . "\n";
     exit;
+}
+
+// Empty string when the file or the key is missing, which blocks every deploy.
+function deployToken(): string
+{
+    $env = is_readable(ENV_FILE) ? (string) file_get_contents(ENV_FILE) : '';
+
+    return preg_match('/^DEPLOY_TOKEN=["\']?([A-Za-z0-9_\-]+)["\']?\s*$/m', $env, $match) ? $match[1] : '';
 }
 
 function logLine(string $line): void
@@ -168,8 +179,9 @@ function resolveBinary(string $executor, string $name, array $candidates): array
 
 // ---- Auth ---------------------------------------------------------------
 
-$token = $_SERVER['HTTP_X_DEPLOY_TOKEN'] ?? ($_GET['token'] ?? '');
-if (!is_string($token) || !hash_equals(SECRET_TOKEN, $token) || SECRET_TOKEN === 'CHANGE-ME-TO-A-LONG-RANDOM-STRING') {
+$secret = deployToken();
+$token = $_SERVER['HTTP_X_DEPLOY_TOKEN'] ?? '';
+if (strlen($secret) < 32 || !is_string($token) || !hash_equals($secret, $token)) {
     respond(403, 'Forbidden');
 }
 
@@ -353,6 +365,29 @@ if (RUN_MIGRATIONS) {
     $responseLines[] = '';
     $responseLines[] = 'php artisan migrate --force output:';
     $responseLines[] = $migOut;
+}
+
+// ---- Rebuild caches --------------------------------------------------------
+
+// Without this the site keeps the config that was cached at some earlier deploy,
+// so changes to .env and config/ (APP_ENV, APP_DEBUG, upload limits) are ignored.
+if (REBUILD_CACHES) {
+    [$phpPath, $diag] = resolveBinary($executor, 'php', PHP_BIN_CANDIDATES);
+    if ($phpPath === null) {
+        logLine("ERROR: cache rebuild skipped after updating to {$remoteSha} — {$diag}");
+        respond(500, implode("\n", [...$responseLines, '', "php artisan optimize SKIPPED — php {$diag}"]));
+    }
+
+    foreach (['optimize:clear', 'optimize'] as $command) {
+        [$optCode, $optOut] = runInDir($executor, $repoDir, escapeshellarg($phpPath) . ' artisan ' . $command);
+        if ($optCode !== 0) {
+            logLine("ERROR: {$command} failed after updating to {$remoteSha}: " . $optOut);
+            respond(500, implode("\n", [...$responseLines, '', "php artisan {$command} FAILED:", $optOut]));
+        }
+    }
+    logLine("Caches rebuilt after updating to " . substr($remoteSha, 0, 12));
+    $responseLines[] = '';
+    $responseLines[] = 'Caches rebuilt.';
 }
 
 respond(200, implode("\n", $responseLines));
